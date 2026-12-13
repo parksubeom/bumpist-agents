@@ -6,7 +6,7 @@
   "license": "MIT",
   "scripts": {
     "check:schemas": "node scripts/check-schemas.mjs bumpist-agents",
-    "test": "node --test test/validate.test.mjs"
+    "test": "node --test test/validate.test.mjs test/c6-to-sql.test.mjs test/scripts.test.mjs"
   },
   "packageManager": "pnpm@9.15.0"
 }

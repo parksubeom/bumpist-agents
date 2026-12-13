@@ -2,11 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://parksubeom.github.io/bumpist-agents/schemas/workspace/v0.json",
   "title": "Bumpist pipeline workspace (C4)",
-  "description": "Files the pipeline keeps in a service repository's .bumpist/ folder. brief.md and prd.md are Markdown with fixed headings; the JSON files are defined here.",
+  "description": "Files the pipeline keeps in a service repository's .bumpist/ folder. brief.md, prd.md and retro.md are Markdown with fixed headings; the JSON files are defined here.",
   "type": "object",
   "properties": {
     "state": {
       "$ref": "#/$defs/state"
+    },
+    "decisions": {
+      "$ref": "#/$defs/decisions"
     },
     "screens": {
       "$ref": "#/$defs/screens"
@@ -46,6 +49,13 @@
         "stage": {
           "$ref": "#/$defs/stage"
         },
+        "guide": {
+          "enum": [
+            "plain",
+            "technical"
+          ],
+          "description": "How the pipeline talks to the person. plain: no technical terms, and technical choices are made by the pipeline's rules and shown afterwards. technical: technical choices are offered too. Set once by /bumpist:start."
+        },
         "approvals": {
           "type": "array",
           "items": {
@@ -79,6 +89,73 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        }
+      }
+    },
+    "decision": {
+      "type": "object",
+      "required": [
+        "id",
+        "stage",
+        "question",
+        "choice",
+        "by",
+        "at"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "stage": {
+          "$ref": "#/$defs/stage"
+        },
+        "question": {
+          "type": "string",
+          "description": "The question as the person saw it"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The choices offered, the recommended one first"
+        },
+        "choice": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string",
+          "description": "The person's reason, or the rule that decided"
+        },
+        "by": {
+          "type": "string",
+          "description": "The person's name or handle, or \"pipeline\" when a rule decided and the person may still override it"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "supersedes": {
+          "type": "string",
+          "description": "id of an earlier decision this one replaces"
+        }
+      }
+    },
+    "decisions": {
+      "type": "object",
+      "required": [
+        "decisions"
+      ],
+      "properties": {
+        "$schema": {
+          "type": "string"
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/decision"
+          }
         }
       }
     },
@@ -230,6 +307,14 @@
               },
               "done": {
                 "type": "boolean"
+              },
+              "from": {
+                "enum": [
+                  "plan",
+                  "verify",
+                  "person"
+                ],
+                "description": "plan: written by /bumpist:plan; verify: a check that failed in /bumpist:verify; person: a change the person asked for at a human check"
               }
             }
           }

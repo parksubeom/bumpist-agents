@@ -1,0 +1,150 @@
+{
+  "$schema": "https://parksubeom.github.io/bumpist-design/schemas/catalog/v0.json",
+  "system": {
+    "name": "bumpist-agents provisional catalog",
+    "version": "0.1.0",
+    "themes": ["paper"],
+    "profiles": ["consumer", "workspace"]
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "provisional",
+      "import": "@/shared/ui/button",
+      "use": "The one action a person takes next: submit, save, continue. One primary Button per view.",
+      "avoid": "Navigation to another page (use a link). Icon-only actions (use IconButton).",
+      "requiredStates": ["ready", "loading", "disabled"],
+      "props": { "variant": "\"primary\" | \"secondary\" | \"ghost\" | \"danger\"", "size": "\"md\" | \"sm\"", "loading": "boolean" },
+      "a11y": "Native <button>. Keeps its label while loading and sets aria-busy.",
+      "rules": ["UI-005"]
+    },
+    {
+      "name": "IconButton",
+      "kind": "provisional",
+      "import": "@/shared/ui/icon-button",
+      "use": "Compact repeated actions in toolbars and rows: close, more, edit.",
+      "avoid": "The main action of a view (use Button with a text label).",
+      "requiredStates": ["ready", "disabled"],
+      "props": { "label": "string (required, becomes aria-label)", "icon": "ReactNode" },
+      "a11y": "aria-label is required; the target is at least 44×44 on consumer screens."
+    },
+    {
+      "name": "Input",
+      "kind": "provisional",
+      "import": "@/shared/ui/input",
+      "use": "One line of text: names, emails, search.",
+      "avoid": "Several lines (use Textarea). A fixed set of answers (use Select or Checkbox).",
+      "requiredStates": ["ready", "error", "disabled"],
+      "a11y": "Always wrapped in Field so it has a visible label and a linked error message."
+    },
+    {
+      "name": "Textarea",
+      "kind": "provisional",
+      "import": "@/shared/ui/textarea",
+      "use": "Several lines of free text: comments, descriptions.",
+      "avoid": "Short single values (use Input).",
+      "requiredStates": ["ready", "error", "disabled"],
+      "a11y": "Wrapped in Field."
+    },
+    {
+      "name": "Select",
+      "kind": "provisional",
+      "import": "@/shared/ui/select",
+      "use": "Choosing one of five or more known options.",
+      "avoid": "Two to four options (show them all as radio buttons or a segmented choice).",
+      "requiredStates": ["ready", "error", "disabled"],
+      "a11y": "Radix Select: keyboard and screen reader support. Wrapped in Field."
+    },
+    {
+      "name": "Checkbox",
+      "kind": "provisional",
+      "import": "@/shared/ui/checkbox",
+      "use": "An on/off choice or several independent choices.",
+      "avoid": "Settings that apply immediately (use a switch pattern) or one-of-many choices.",
+      "requiredStates": ["ready", "disabled"],
+      "a11y": "Radix Checkbox with a clickable label."
+    },
+    {
+      "name": "Field",
+      "kind": "provisional",
+      "import": "@/shared/ui/field",
+      "use": "Label, help text and error message around every form control.",
+      "avoid": "Placeholder text used as the only label.",
+      "a11y": "Connects label, description and error with htmlFor and aria-describedby."
+    },
+    {
+      "name": "Card",
+      "kind": "provisional",
+      "import": "@/shared/ui/card",
+      "use": "A self-contained item in a list or grid that can be scanned and opened.",
+      "avoid": "Wrapping a whole page section just for a border (use spacing instead).",
+      "rules": ["UI-005"]
+    },
+    {
+      "name": "EmptyState",
+      "kind": "provisional",
+      "import": "@/shared/ui/empty-state",
+      "use": "A list or view with nothing in it yet: says why and offers the first action.",
+      "avoid": "Errors (use ErrorState).",
+      "props": { "title": "string", "description": "string", "action": "ReactNode" }
+    },
+    {
+      "name": "ErrorState",
+      "kind": "provisional",
+      "import": "@/shared/ui/error-state",
+      "use": "A view that failed to load or that the person may not see (forbidden): says what happened and what to do.",
+      "avoid": "Field-level errors (use Field). Short-lived failures after an action (use Toast).",
+      "props": { "kind": "\"error\" | \"forbidden\"", "title": "string", "retry": "() => void" }
+    },
+    {
+      "name": "Dialog",
+      "kind": "provisional",
+      "import": "@/shared/ui/dialog",
+      "use": "Confirming a destructive action, or a short focused task that must not lose the page behind it.",
+      "avoid": "Long forms or content people want to link to (use a page).",
+      "a11y": "Radix Dialog: focus trap, Esc closes, focus returns to the trigger."
+    },
+    {
+      "name": "Skeleton",
+      "kind": "provisional",
+      "import": "@/shared/ui/skeleton",
+      "use": "The loading state of content whose shape is known.",
+      "avoid": "Actions in progress (use Button loading).",
+      "a11y": "The loading region sets aria-busy; skeletons are hidden from screen readers."
+    },
+    {
+      "name": "Toast",
+      "kind": "provisional",
+      "import": "@/shared/ui/toast",
+      "use": "Short feedback after an action: saved, sent, failed to save.",
+      "avoid": "Anything the person must read or act on (show it in the page).",
+      "a11y": "Announced in a polite live region; errors stay until dismissed."
+    },
+    {
+      "name": "Badge",
+      "kind": "provisional",
+      "import": "@/shared/ui/badge",
+      "use": "A short status or count next to an item: 승인됨, 3.",
+      "avoid": "Actions (use Button) or long text.",
+      "a11y": "Status is said in text, not only by color (UI-010 colors)."
+    },
+    {
+      "name": "Tabs",
+      "kind": "provisional",
+      "import": "@/shared/ui/tabs",
+      "use": "Switching between two to five views of the same thing.",
+      "avoid": "Steps of a process (use a stepper) or unrelated pages (use navigation).",
+      "a11y": "Radix Tabs: arrow keys move between tabs."
+    },
+    {
+      "name": "Table",
+      "kind": "provisional",
+      "import": "@/shared/ui/table",
+      "use": "Comparing many rows across the same columns on workspace screens.",
+      "avoid": "Consumer screens at 375px (use a list of Cards).",
+      "profiles": ["workspace"],
+      "requiredStates": ["ready", "loading", "empty", "error"],
+      "a11y": "Real <table> with <th scope>."
+    }
+  ]
+}
