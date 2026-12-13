@@ -1,7 +1,7 @@
 {
   "name": "bumpist",
-  "version": "0.0.2",
-  "description": "Bumpist agent pipeline for building services on a design system, a rulebook and a CI layer.",
+  "version": "0.1.0",
+  "description": "Bumpist agent pipeline: from a one-line idea to a published service. The person makes decisions on clickable cards; the pipeline builds on bumpist-code rules, bumpist-design tokens, bumpist-ship CI and impeccable for UI quality.",
   "author": {
     "name": "parksubeom"
   },
@@ -10,6 +10,9 @@
   "keywords": [
     "pipeline",
     "frontend",
-    "design-system"
+    "design-system",
+    "no-code",
+    "nextjs",
+    "supabase"
   ]
 }
