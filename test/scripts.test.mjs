@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { status } from "../plugins/bumpist/scripts/status.mjs";
 import { previewHtml } from "../plugins/bumpist/scripts/preview.mjs";
-import { impeccableFor } from "../plugins/bumpist/scripts/doctor.mjs";
+import { impeccableFor, skillFor, STAGE_NEEDS, STAGE_OPTIONAL } from "../plugins/bumpist/scripts/doctor.mjs";
 
 const at = "2026-12-13T10:00:00Z";
 function service(files) {
@@ -92,6 +92,41 @@ test("preview: frames follow the profile and text is escaped", () => {
   assert.match(html, /아직 아무것도 없을 때/);
   assert.match(html, /&lt;b&gt;없어요&lt;\/b&gt;/);
   assert.doesNotMatch(html, /<b>없어요<\/b>/);
+});
+
+test("preview: a chosen comp replaces the wireframe and the page follows its mode", () => {
+  const comp = '<html lang="ko" data-theme="svc-a" data-mode="light"><head><link rel="stylesheet" href="tokens/tokens.css"></head><body><h1>시안</h1></body></html>';
+  const html = previewHtml(
+    {
+      profile: "consumer",
+      theme: "svc-a",
+      mode: "dark",
+      screens: [
+        { id: "landing", route: "/", blocks: ["첫 화면"], states: ["ready"], comp: ".bumpist/comps/landing/a/index.html" },
+        { id: "done", route: "/done", blocks: ["완료"], states: ["ready"] },
+      ],
+    },
+    { comps: { landing: { html: comp, base: "file:///svc/.bumpist/comps/landing/a/" } } },
+  );
+  assert.match(html, /<html lang="ko" data-theme="svc-a" data-mode="dark">/);
+  assert.match(html, /comp comp--consumer/);
+  assert.match(html, /srcdoc="[^"]*data-mode=&quot;dark&quot;/, "the comp is shown in the chosen mode");
+  assert.match(html, /&lt;base href=&quot;file:\/\/\/svc\/\.bumpist\/comps\/landing\/a\/&quot;&gt;/);
+  assert.equal(html.match(/frame frame--consumer/g).length, 1, "the screen without a comp keeps its wireframe");
+});
+
+test("doctor: oh-my-design skills are found in the user's or the project's skills folder, and never block a stage", () => {
+  const base = mkdtempSync(join(tmpdir(), "bumpist-claude-"));
+  const svc = mkdtempSync(join(tmpdir(), "bumpist-svc-"));
+  assert.deepEqual(skillFor("hangul", svc, base), { ok: false });
+  for (const d of [join(base, "skills"), join(base, "skills", "hangul")]) mkdirSync(d);
+  writeFileSync(join(base, "skills", "hangul", "SKILL.md"), "---\nname: hangul\n---");
+  assert.equal(skillFor("hangul", svc, base).ok, true);
+  for (const d of [join(svc, ".claude"), join(svc, ".claude", "skills"), join(svc, ".claude", "skills", "omd-restraint")]) mkdirSync(d);
+  writeFileSync(join(svc, ".claude", "skills", "omd-restraint", "SKILL.md"), "x");
+  assert.equal(skillFor("omd-restraint", svc, base).where, join(svc, ".claude", "skills", "omd-restraint"));
+  for (const [stage, skills] of Object.entries(STAGE_OPTIONAL)) for (const s of skills) assert.ok(!STAGE_NEEDS[stage].includes(s), `${stage} must not require ${s}`);
+  assert.deepEqual(STAGE_OPTIONAL.verify, ["omd-slop-audit", "omd-restraint"]);
 });
 
 test("doctor: impeccable must be usable in this folder", () => {

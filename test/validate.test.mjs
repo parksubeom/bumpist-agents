@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -169,6 +169,35 @@ test("screens are checked against the data model and the catalog", () => {
   assert.match(r.out, /"invoice" is not an entity in data-model\.json/);
   assert.match(r.out, /route "\/" is used more than once/);
   assert.match(r.out, /states: must include "ready"/);
+});
+
+test("screens: a chosen comp must exist in the service folder, and mode is light, dark or system", () => {
+  const svc = mkdtempSync(join(tmpdir(), "bumpist-comp-"));
+  for (const d of [".bumpist", ".bumpist/comps", ".bumpist/comps/home", ".bumpist/comps/home/a"]) mkdirSync(join(svc, d));
+  writeFileSync(join(svc, ".bumpist/comps/home/a/index.html"), "<!doctype html><html></html>");
+  const doc = structuredClone(screens);
+  doc.mode = "dark";
+  doc.screens[0].comp = ".bumpist/comps/home/a/index.html";
+  const file = join(svc, ".bumpist", "screens.json");
+  const check = (d) => {
+    writeFileSync(file, JSON.stringify(d));
+    const r = spawnSync(process.execPath, [VALIDATE, file], { encoding: "utf8" });
+    return { code: r.status, out: r.stdout + r.stderr };
+  };
+  assert.equal(check(doc).code, 0, check(doc).out);
+
+  const missing = structuredClone(doc);
+  missing.screens[0].comp = ".bumpist/comps/home/b/index.html";
+  assert.match(check(missing).out, /comp: \.bumpist\/comps\/home\/b\/index\.html not found/);
+
+  const outside = structuredClone(doc);
+  outside.screens[0].comp = "../elsewhere/a/index.html";
+  outside.mode = "sepia";
+  const r = check(outside);
+  assert.equal(r.code, 1);
+  assert.match(r.out, /screens\[0\]\.comp: ".*" does not match/);
+  assert.doesNotMatch(r.out, /elsewhere\/a\/index\.html not found/, "paths outside .bumpist/comps are not looked up");
+  assert.match(r.out, /mode: "sepia" is not one of light, dark, system/);
 });
 
 test("tasks: unknown screens, missing coverage, cycles and empty acceptance", () => {

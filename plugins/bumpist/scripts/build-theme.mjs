@@ -4,14 +4,17 @@
 //
 //   node build-theme.mjs [.bumpist folder]                 → uses .bumpist/theme.tokens.json (C1)
 //   node build-theme.mjs [.bumpist folder] --theme paper   → a theme bumpist-design already has
+//   node build-theme.mjs [.bumpist folder] --input <C1 file> --out <dir>
+//        → one comp's theme (.bumpist/comps/<screen>/<option>/theme.tokens.json) into its own folder
 //
 // Steps: get bumpist-design (BUMPIST_DESIGN_DIR, or a shallow clone in .bumpist/.cache), add the theme,
 // pnpm install + build @bumpist/tokens, then copy dist/{tokens.css,tailwind.css,tokens.json} to
-// .bumpist/tokens/. On a gate failure it prints the reasons and exits 1, so the colors can be adjusted.
+// .bumpist/tokens/ (or --out). On a gate failure it prints the reasons, takes the theme back out of
+// bumpist-design so the next build isn't blocked by it, and exits 1, so the colors can be adjusted.
 // bumpist-design isn't on npm yet (its README: npm from v1.0), which is why it is built from source.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { join, parse, resolve } from "node:path";
 
 // On Windows, pnpm and gh are .cmd shims that need a shell. One quoted command line, not an args array:
 // an args array with shell:true is joined unquoted (DEP0190), which breaks paths with spaces.
@@ -25,6 +28,10 @@ const REPO = "https://github.com/parksubeom/bumpist-design.git";
 const args = process.argv.slice(2);
 const themeAt = args.indexOf("--theme");
 const builtIn = themeAt >= 0 ? args.splice(themeAt, 2)[1] : null;
+const inputAt = args.indexOf("--input");
+const inputArg = inputAt >= 0 ? args.splice(inputAt, 2)[1] : null;
+const outAt = args.indexOf("--out");
+const outArg = outAt >= 0 ? args.splice(outAt, 2)[1] : null;
 const ws = resolve(args[0] ?? ".bumpist");
 
 const sh = (cmd, cmdArgs, cwd) => {
@@ -37,9 +44,16 @@ const fail = (msg) => {
 };
 // Non-recursive on purpose: recursive fs calls crash Node 24 on Windows paths with non-ASCII characters.
 const ensureDir = (p) => existsSync(p) || mkdirSync(p);
+const ensureDirs = (p) => {
+  const target = resolve(p);
+  const { root } = parse(target);
+  let cur = root;
+  for (const part of target.slice(root.length).split(/[\\/]/).filter(Boolean)) ensureDir((cur = join(cur, part)));
+};
 
 if (!existsSync(ws)) fail(`${ws} not found`);
-const ownTheme = join(ws, "theme.tokens.json");
+if (builtIn && inputArg) fail("use --theme or --input, not both");
+const ownTheme = inputArg ? resolve(inputArg) : join(ws, "theme.tokens.json");
 let themeId = builtIn;
 if (!builtIn) {
   if (!existsSync(ownTheme)) fail(`${ownTheme} not found. Write a C1 theme there, or pass --theme paper.`);
@@ -73,12 +87,16 @@ if (!existsSync(join(design, "node_modules"))) {
 const b = sh("pnpm", ["--filter", "@bumpist/tokens", "build"], design);
 if (!b.ok) {
   console.error(b.out);
+  // A refused theme left in bumpist-design would make every later build (paper included) fail too.
+  // unlinkSync, not rmSync: rmSync exits Node 24 on Windows paths with non-ASCII characters, uncatchable.
+  const refused = join(themesDir, `${themeId}.tokens.json`);
+  if (!builtIn && existsSync(refused)) unlinkSync(refused);
   fail("the theme did not pass bumpist-design's gate. Adjust the colors named above and run again.");
 }
 
 // 4. copy the results into the service
-const out = join(ws, "tokens");
-ensureDir(out);
+const out = outArg ? resolve(outArg) : join(ws, "tokens");
+ensureDirs(out);
 for (const f of ["tokens.css", "tailwind.css", "tokens.json"]) copyFileSync(join(tokensPkg, "dist", f), join(out, f));
 if (!builtIn) copyFileSync(join(themesDir, `${themeId}.tokens.json`), ownTheme); // now carries the contrast results
 const commit = sh("git", ["rev-parse", "--short", "HEAD"], design).out;
