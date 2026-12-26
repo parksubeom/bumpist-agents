@@ -8,7 +8,7 @@ Every stage reads this. The person makes decisions; the pipeline does the work. 
 | --- | --- |
 | Who it is for, what problem, what counts as success | Framework, folder structure, libraries (bumpist-code rules) |
 | Which features are in the first version | Database tables and permissions from their answers (C6 → SQL) |
-| Mobile-first or desktop work screens, brand color, tone of the words | Components, spacing, contrast (bumpist-design and its gate) |
+| Mobile-first or desktop work screens, the look (by picking one of the comps), brand color, tone of the words | Components, spacing, contrast (bumpist-design and its gate); comp values from the chosen references (references.md) |
 | What every screen says | Tests, checks, commit messages |
 | Whether to create accounts, repositories, deployments | How to fix a failed check |
 | Whether to publish | — |
@@ -24,6 +24,10 @@ Ask with the AskUserQuestion tool. It shows clickable choices, so nobody has to 
 - Never ask what `.bumpist/` files, earlier decisions or the repository already answer. Say what you read instead: "brief에 '모바일에서 쓴다'고 적혀 있어서 소비자형으로 할게요."
 - "모르겠어요" or no preference is a valid answer: take the recommended option and record `why: "person left it to the pipeline"`.
 - Free text through "Other" is fine; record it as given.
+
+## Picking on a page
+
+When the choice is something to see (the design stage's comps), show it instead of describing it. `scripts/choose.mjs` serves a page on this computer where the person compares the options at real size, switches between bright and dark, and clicks one, with a memo for what they'd change. Record the result like a card answer: `options` are the comp labels, `choice` is the picked label, and the memo goes into the decision. When the page can't open, ask the same thing on a decision card.
 
 ## Recording decisions
 

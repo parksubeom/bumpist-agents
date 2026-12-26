@@ -13,7 +13,7 @@ You build the service, task by task. The person sees progress in plain words and
 2. `node "${CLAUDE_PLUGIN_ROOT}/scripts/doctor.mjs" --for build`.
 3. Git: the working tree must be clean (if not, show `git status` in plain words and ask what to do). Work on the feature branch from stage 4 (`feat/v1`, or the branch in the last `ship` decision); create it from `main` if it's missing. Never commit on `main`.
 4. If `.bumpist/metrics.json` doesn't exist, create it (C4 metrics, `$schema` `https://parksubeom.github.io/bumpist-agents/schemas/workspace/v0.json#/$defs/metrics`) with one run whose `startedAt` is the brief approval time from `approvals`.
-5. Read once: `PRODUCT.md`, `DESIGN.md`, `.bumpist/screens.json`, `.bumpist/data-model.json`, `.bumpist/catalog.json`, `.bumpist/briefs/`, and the project's `CLAUDE.md` with `.claude/rules/`. These rules govern all code you write.
+5. Read once: `PRODUCT.md`, `DESIGN.md` (with its Reference design section), the approved comp (`comp` on the core screen in `.bumpist/screens.json`), `.bumpist/screens.json`, `.bumpist/data-model.json`, `.bumpist/catalog.json`, `.bumpist/briefs/`, and the project's `CLAUDE.md` with `.claude/rules/`. These rules govern all code you write.
 
 ## Pick the next task
 
@@ -23,8 +23,9 @@ From `.bumpist/tasks.json`, take the first task with `done: false` whose `depend
 
 1. **Understand it.** Read its acceptance lines. For a screen task, read its `screens.json` entry (blocks, components, states, copy, entities), its brief in `.bumpist/briefs/` if there is one, and the catalog entries for its components.
 2. **Where the code goes.** Follow `.claude/rules/next/project-structure.md`: the route file in `src/app/` only assembles; the screen lives in `src/pageViews/<screen id>/`; reusable parts in `widgets/` or `features/`; data access in `entities/`. Use bumpist-code's `create-slice` skill for a new slice.
-3. **Screens with impeccable.** Ask impeccable to build the route from the `screens.json` entry, in **Operate** mode (Persuade only for a landing page), staying inside `DESIGN.md`. Then `harden` for the edge states and `clarify` for the words. Without impeccable: bumpist-code `rules/30-design.md` and `rules/35-accessibility.md`.
+3. **Screens with impeccable.** Ask impeccable to build the route from the `screens.json` entry, in **Operate** mode (Persuade only for a landing page), staying inside `DESIGN.md`. For the core screen, the approved comp is the target: match its layout, type scale and component shapes with catalog components and token classes. The other screens follow the same Reference design rules. Then `harden` for the edge states and `clarify` for the words. Korean text follows the oh-my-design `hangul` skill when it is installed. Without impeccable: bumpist-code `rules/30-design.md` and `rules/35-accessibility.md`.
 4. **Hold the line on the design.**
+   - Follow the Do and Don't lists in DESIGN.md's Reference design. Never copy the reference's logo, name, illustrations or a closed brand face.
    - Only catalog components, imported from where the catalog's `import` says (`@bumpist/ui`, or `src/shared/ui/` for components built in the app), and only Bumpist token classes. No new colors, fonts, radii or shadows.
    - Every listed state is reachable and shows the exact `copy` words. If a sentence the screen needs isn't in `copy`, write it in the same tone, add it to `screens.json`, and mention it when you report.
    - A component the catalog lacks: compose it from catalog parts inside the slice. If that isn't possible, ask the person with a decision card before adding one to `src/shared/ui/` (create-component skill, with test and stories; set up Storybook first as stage 4 describes if the app doesn't have it yet), and record it. Note it for the retro as a component bumpist-design may lack.
@@ -37,7 +38,7 @@ From `.bumpist/tasks.json`, take the first task with `done: false` whose `depend
 
 ## Show the core screen early
 
-After the task for the screen that does the brief's single job is done, start `pnpm dev` in the background, open that route for the person and ask one decision card: `좋아요, 계속 (추천)` or `고치고 싶은 점이 있어요`. A change becomes a task with `from: "person"` (and a decision); count it in the latest metrics run's `humanEdits` for that screen. Build it next. Stop the dev server afterwards.
+After the task for the screen that does the brief's single job is done, start `pnpm dev` in the background, open that route for the person next to the approved comp (`node "${CLAUDE_PLUGIN_ROOT}/scripts/preview.mjs" .bumpist` shows it) and ask one decision card: `좋아요, 계속 (추천)` or `고치고 싶은 점이 있어요`. A change becomes a task with `from: "person"` (and a decision); count it in the latest metrics run's `humanEdits` for that screen. Build it next. Stop the dev server afterwards.
 
 ## Pace
 
