@@ -1,19 +1,19 @@
 ---
 name: design
-description: Stage 3 of the Bumpist pipeline. Turn the approved spec into screens the person can see and pick before anything is built - product context for impeccable (PRODUCT.md), every screen with its blocks, components, states and words (.bumpist/screens.json), comps of the core screen drawn from real design systems (oh-my-design, awesome-design-md) that the person compares and picks in the browser, the chosen look as a bumpist-design theme through its contrast gate (DESIGN.md), and a preview page to approve. Use when the user runs /bumpist:design or a service's spec is approved.
+description: Stage 3 of the Bumpist pipeline. Turn the approved spec into screens the person can see and pick before anything is built - product context for impeccable (PRODUCT.md), every screen with its blocks, components, states and words (.bumpist/screens.json), comps of the core screen generated from real design systems (oh-my-design, awesome-design-md) that the person compares and picks in the browser, the chosen look as a bumpist-design theme through its contrast gate (DESIGN.md), the core screen drawn and reviewed by oh-my-design, and a preview page to approve. Use when the user runs /bumpist:design or a service's spec is approved.
 ---
 
 # Bumpist stage 3 — design
 
-You decide, with the person, what every screen shows and how the service looks, and show it to them before code exists. They pick the look by seeing it: comps of the core screen, each drawn in the design language of a real service. You never invent a look. Read `${CLAUDE_PLUGIN_ROOT}/reference/people.md`, `${CLAUDE_PLUGIN_ROOT}/reference/impeccable.md` and `${CLAUDE_PLUGIN_ROOT}/reference/references.md` first.
+You decide, with the person, what every screen shows and how the service looks, and show it to them before code exists. They pick the look by seeing it: comps of the core screen, each generated from the design system of a real service. Then oh-my-design draws the real core screen in the chosen look. You never invent a look and never write a comp's HTML yourself. Read `${CLAUDE_PLUGIN_ROOT}/reference/people.md`, `${CLAUDE_PLUGIN_ROOT}/reference/impeccable.md` and `${CLAUDE_PLUGIN_ROOT}/reference/references.md` first.
 
-Scripts used here (all in `${CLAUDE_PLUGIN_ROOT}/scripts/`): `validate.mjs`, `doctor.mjs`, `references.mjs`, `build-theme.mjs`, `choose.mjs`, `preview.mjs`.
+Scripts used here (all in `${CLAUDE_PLUGIN_ROOT}/scripts/`): `validate.mjs`, `doctor.mjs`, `references.mjs`, `build-theme.mjs`, `specimen.mjs`, `choose.mjs`, `design-md.mjs`, `preview.mjs`.
 
 ## Before you start
 
 1. `node "${CLAUDE_PLUGIN_ROOT}/scripts/validate.mjs" .bumpist/state.json --approved spec`. If it fails, stop and say the spec has to be approved first (`/bumpist:spec`).
 2. If `stage` is already `design` or later, say so and stop unless the person asks to redo the design.
-3. `node "${CLAUDE_PLUGIN_ROOT}/scripts/doctor.mjs" --for design`. Handle a missing impeccable as impeccable.md says. The oh-my-design `hangul` skill is optional: pass its fix on once, and use it for Korean text when it is installed.
+3. `node "${CLAUDE_PLUGIN_ROOT}/scripts/doctor.mjs" --for design`. Handle a missing impeccable as impeccable.md says. oh-my-design is required: pass its fix on as written, wait, and run the check again. Use its `hangul` skill for Korean text.
 4. Read `.bumpist/brief.md`, `.bumpist/prd.md`, `.bumpist/data-model.json` and `.bumpist/decisions.json`.
 5. Write `.bumpist/.gitignore` containing `.cache/` and `preview/` (downloads and generated pages stay out of the repository).
 6. Run the default theme build once: `node "${CLAUDE_PLUGIN_ROOT}/scripts/build-theme.mjs" .bumpist --theme paper`. It downloads bumpist-design to `.bumpist/.cache/` (the paper theme and the catalog come from there) and writes paper's tokens to `.bumpist/tokens/`, replaced in step 7.
@@ -93,98 +93,75 @@ Screens may only use components from `.bumpist/catalog.json` (C2).
 
 ## 5. Comps of the core screen
 
-Everything goes in `.bumpist/comps/<core screen id>/`, one folder per option (`a`, `b`, `c`, …), in the order of the person's picks. Follow references.md for every value.
+Everything goes in `.bumpist/comps/<core screen id>/`, one folder per option (`a`, `b`, `c`, …), in the order of the person's picks. Follow references.md for every value. You never write or edit a comp's HTML: `specimen.mjs` draws every option on the same arrangement, so the options differ only by what their references say.
 
 1. `node "${CLAUDE_PLUGIN_ROOT}/scripts/references.mjs" get <picked ids>` (skip the ones already downloaded in step 2).
 2. **Theme per option.** Map the reference onto `<option>/theme.tokens.json` with references.md's table, build it with `build-theme.mjs --input … --out <option>/tokens`, and write `<option>/SOURCE.md`.
-3. **One HTML file per option**, `<option>/index.html`, the core screen in its `ready` state:
-   - `<html lang="<language>" data-theme="<the option's theme id>" data-mode="light" data-profile="<profile>">` and `<link rel="stylesheet" href="tokens/tokens.css">` as its only stylesheet link. One `<style>` block for the rest. No scripts, no images or fonts from outside.
-   - Content comes from the screen brief and its blocks; words come from the screen's `copy`, exactly. A sample result or list shows only data the brief or the person gave; never invented numbers, names or reviews.
-   - Layout, density, type scale, component shapes, spacing steps and the Do's and Don'ts come from the option's reference DESIGN.md. Where the reference says nothing, use bumpist-design's default and the profile's spacing. Three options should look different because their references differ, not because you added ideas.
-   - Colors, radii, shadow and fonts only as references.md "What a comp takes from the reference" says. No logos, names or closed brand faces of the reference.
-   - Korean text: `word-break: keep-all`, and the reference's CJK rules and the `hangul` skill when available.
+3. **Words.** Write `content.json` in the screen folder. Each value is a key of the core screen's `copy` in `.bumpist/screens.json`, never a sentence: pick the words a person meets first on that screen.
+   ```json
+   { "lang": "<language>", "service": "<key>", "badge": "<key>", "nav": ["<key>"], "title": "<key>", "lead": "<key>",
+     "field": { "label": "<key>", "placeholder": "<key>" }, "primary": "<key>", "secondary": "<key>", "note": "<key>",
+     "section": "<key>", "items": [{ "title": "<key>", "body": "<key>", "status": "positive" | "notice" | "negative", "statusLabel": "<key>" }],
+     "message": "<key>" }
+   ```
+   Only `service` and `title` are required. Up to four `items`; give them a `status` when the screen shows results, so the status colors are visible.
 4. `options.json` in the screen folder:
    ```json
    { "screen": "<id>", "round": 1, "options": [
-     { "id": "a", "reference": "<reference id>", "label": "<reference name> 디자인 참고", "summary": "<one plain sentence on what differs, e.g. 파일 놓는 칸이 첫 화면을 다 채워요>", "darkFrom": "reference" }
+     { "id": "a", "reference": "<reference id>", "label": "<reference name> 디자인 참고", "summary": "<one plain sentence on what differs, from the reference's values, e.g. 흰 바탕, 파란 버튼, 36px 제목, 8px 둥글기>", "darkFrom": "reference" }
    ] }
    ```
    `darkFrom` says whether the dark colors came from the reference or from paper. A reference that documents only a dark UI also gets `"lightFrom": "paper"` (references.md).
-5. `node "${CLAUDE_PLUGIN_ROOT}/scripts/choose.mjs" .bumpist <screen> --check`. Fix every problem it lists and run it again until it passes.
+5. `node "${CLAUDE_PLUGIN_ROOT}/scripts/specimen.mjs" .bumpist <screen>` writes `<option>/index.html` for every option and downloads the open-licence typefaces the themes name (Pretendard, Inter, IBM Plex Sans) into `.bumpist/.cache/fonts/`. A key that isn't in the copy stops it; fix `content.json`, never the copy.
+6. `node "${CLAUDE_PLUGIN_ROOT}/scripts/choose.mjs" .bumpist <screen> --check`. Fix every problem it lists (in the themes, `content.json` or `options.json`) and run both again until it passes.
 
 ## 6. Let the person pick
 
 1. Start the page in the background: `node "${CLAUDE_PLUGIN_ROOT}/scripts/choose.mjs" .bumpist <screen> --serve --open`. It serves only on this computer (127.0.0.1, a one-time key in the link), opens the browser, and ends when the person sends a choice or after 30 minutes.
-2. Tell the person in a few plain lines: the comps are side by side at the size of the real screen. The top switch shows all of them bright, dark or following the device. `이 시안으로 보내기` picks one, the memo box takes what they'd change, and `다시 만들어 주세요` asks for new comps. Fonts show as installed on their computer. Then wait for the command to finish; don't ask anything meanwhile.
+2. Tell the person in a few plain lines: the comps sit side by side at the size of the real screen, and each one scrolls. They share one arrangement; colors, typeface, radii, type sizes and button shapes come from each reference's design system. The top switch shows each in its reference's own brightness, or all bright, or all dark. `이 시안 고르기` picks one, the memo box takes what they'd change, `이 시안으로 보내기` sends it and `다시 만들어 주세요` asks for other references. After the pick, oh-my-design draws the real screen in the chosen look. Then wait for the command to finish; don't ask anything meanwhile.
 3. Its last line is the choice as JSON, also saved as `choice.json` in the screen folder: `{ "action": "choose" | "again", "option", "mode": "light" | "dark" | "system", "note" }`.
-   - `choose`: record `design-comp` (option, its reference, the note) and `design-mode`, and go to step 7. A note on a chosen comp is a change to make in step 7.
-   - `again`: record the note, change the comps the way it asks (other references only if it asks for them), set `round` to the next number, delete `choice.json`, check and serve again. After the third round, ask a decision card: keep going, take one of the current comps, or stop here.
+   - `choose`: record `design-comp` (option, its reference, the note) and `design-mode`, and go to step 7. A note on a chosen comp goes to step 9 as part of the drawing request.
+   - `again`: record the note, pick other references or change `content.json` the way it asks, run step 5 again, set `round` to the next number, delete `choice.json`, check and serve again. After the third round, ask a decision card: keep going, take one of the current comps, or stop here.
    - Exit code 2 (no choice in time): ask a decision card: open the page again, or answer in chat.
    - The server can't start or the browser can't open: run `choose.mjs .bumpist <screen>` without `--serve`. It writes `.bumpist/preview/choose-<screen>.html`; open it (`cmd /c start "" "<path>"` on Windows, `open "<path>"` on macOS, `xdg-open "<path>"` on Linux) and ask one decision card: which comp (one option per comp, plus `다시 만들어 주세요`), and bright, dark or following the device.
 
 ## 7. Apply the choice
 
-1. Make the change the note asks for in the chosen comp, if there is one, and run `--check` again.
-2. Copy `<chosen option>/theme.tokens.json` to `.bumpist/theme.tokens.json`, set `id` to the service's short English name and `name` to the service name, and build it: `node "${CLAUDE_PLUGIN_ROOT}/scripts/build-theme.mjs" .bumpist`. `.bumpist/tokens/` then holds `tokens.css`, `tailwind.css`, `tokens.json` and `SOURCE`. The comp keeps its own tokens, so it still renders.
-3. In `.bumpist/screens.json` set `theme` to that id, `mode` to the chosen mode, and on the core screen `comp` to `.bumpist/comps/<screen>/<option>/index.html`.
-4. Write `design-theme` as a pipeline decision naming the reference and pointing at the option's `SOURCE.md`.
+1. Copy `<chosen option>/theme.tokens.json` to `.bumpist/theme.tokens.json`, set `id` to the service's short English name and `name` to the service name, and build it: `node "${CLAUDE_PLUGIN_ROOT}/scripts/build-theme.mjs" .bumpist`. `.bumpist/tokens/` then holds `tokens.css`, `tailwind.css`, `tokens.json` and `SOURCE`. The comp keeps its own tokens, so it still renders.
+2. In `.bumpist/screens.json` set `theme` to that id and `mode` to the chosen mode.
+3. Write `design-theme` as a pipeline decision naming the reference and pointing at the option's `SOURCE.md`.
 
-## 8. The visual world: DESIGN.md
+## 8. The visual contract: DESIGN.md
 
-Write `DESIGN.md` at the project root from `.bumpist/tokens/tokens.json`, the theme inputs, the catalog and the chosen reference. impeccable treats it as the visual authority, and the build stage matches the comp.
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/design-md.mjs" .bumpist --reference <chosen reference id>` writes `DESIGN.md` at the project root. Don't edit it by hand; run it again when the theme changes. Its front matter holds the values oh-my-design and impeccable draw with: the colors after the gate, the reference's type scale, radii, spacing and component shapes (without the reference's own colors). Its sections say where each value came from, point at `.bumpist/references/<id>/DESIGN.md` for layout, component anatomy and the Do's and Don'ts, and list the catalog.
 
-```markdown
-# Design
+## 9. Draw the core screen with oh-my-design
 
-## Overview
-<service name> uses its own bumpist-design theme `<id>`, mapped from the <reference name> design system (see Reference design). Mode: <light / dark / follows the device>. Profile <consumer / workspace / route map>. Only Bumpist tokens exist: Tailwind's default colors, radii and shadows are reset.
+oh-my-design draws the core screen once, in the chosen look. Its CLI is `npx -y oh-my-design-cli@latest` (where its skills say `omd check …`, run `npx -y oh-my-design-cli@latest check …`).
 
-## Reference design
-<reference name> from <archive> (<link>), commit <short commit>. The design belongs to its company; it is used here as a reference only. Value sources: `.bumpist/comps/<screen>/<option>/SOURCE.md`. Approved comp: `.bumpist/comps/<screen>/<option>/index.html`.
-- Layout and density: <the reference's Layout rules the comp follows>
-- Type scale: <sizes, weights and line heights taken from its typography>
-- Components: <button, input and card shapes taken from its Components>
-- Do: <its Do's that apply here>
-- Don't: <its Don'ts that apply here>
+1. **Landing page** (Persuade): invoke the `omd:landing` skill with `DESIGN.md — <one line from the brief: what the visitor should understand and do>`. Tell it: the words come from the screen's `copy` in `.bumpist/screens.json`, exactly; facts only from `PRODUCT.md`, `.bumpist/brief.md` and `.bumpist/prd.md`; one page; the person's note from step 6 if there is one. Answer its questions from those files; pass only real product questions to the person as decision cards. It writes `.omd/runs/landing-<slug>-<time>/render.html`.
+2. **App screen** (Operate): `node "${CLAUDE_PLUGIN_ROOT}/scripts/specimen.mjs" .bumpist <screen> --final <chosen option>` copies the chosen specimen to `.bumpist/comps/<screen>/final/` with its tokens and fonts. Then invoke the `omd:apply` skill with an implement/change request: turn `.bumpist/comps/<screen>/final/index.html` into the screen described by `.bumpist/briefs/<screen>.md` and the screen's `blocks`, every block in order, at the profile's width and still usable at 390px; values only from `DESIGN.md`, colors and radii through `tokens/tokens.css`, fonts through `fonts.css`; layout, density and Do's and Don'ts from the reference DESIGN.md that `DESIGN.md` points at; words from `copy`, exactly; no scripts and no outside files; a picture, frame or waveform the screen needs is a plain placeholder in token colors that no word presents as real data; the person's note if there is one.
+3. **Review** until nothing blocks, at most three rounds: `npx -y oh-my-design-cli@latest check render <file>` and `check contrast <file>` (and `check landing <file>` for a landing page), then the `omd-designer-review` sub-agent with the file and `DESIGN.md`. Fix every FAIL and BLOCK. A rule that fails twice in a row because `DESIGN.md` and oh-my-design's own guidance disagree stays as it is: `DESIGN.md` wins, and you record it.
+4. Put the result at `.bumpist/comps/<screen>/final/index.html` (a landing page's `render.html` with its `assets/`), set `comp` on the core screen in `.bumpist/screens.json` to that path, and run `design-md.mjs` again with `--comp .bumpist/comps/<screen>/final/index.html`.
+5. Record `design-draw` as a pipeline decision: the skill, its run folder, the review results (FAIL and BLOCK counts per check) and anything left open.
+6. If oh-my-design can't draw the screen after three rounds, say what failed in two sentences and ask a decision card: try again with a narrower request, keep the chosen comp as the approved screen, or stop here so a developer can look.
 
-## Colors
-| Token (Tailwind) | Role | Light | Dark |
-<one row per color in tokens.json: bg, surface, surface-raised, fg (text), fg-muted, primary, on-primary, accent, on-accent, positive, notice, negative, focus-ring, input>
-
-## Typography
-Headings: <fontHeading>. Body: <fontBody>. A brand face appears only when its licence lets anyone install it. Sizes follow Reference design; body text never below 15px on consumer screens.
-
-## Layout
-consumer: 375px base, stack gap 24px, section 48px. workspace: 1280px base, stack gap 16px, section 32px, rows 40px. Use `gap-stack` and `py-section`.
-
-## Shape and depth
-Radius: `rounded-control` for controls, `rounded-container` for cards and dialogs (12 or 16px, UI-005). One overlay shadow: `shadow-overlay`.
-
-## Components
-<catalog component names with import paths and their one-line use>
-
-## Rules
-- No pure white backgrounds or pure black text (UI-003). Status colors only from positive, notice, negative (UI-010).
-- Every state in .bumpist/screens.json exists in the UI. Words come from its `copy`.
-- Screens follow Reference design's Do and Don't lists. Never copy the reference's logo, name, illustrations or a closed brand face.
-- Don't add colors, fonts or radii. Propose changes to the person instead.
-```
-
-## 9. Check and show
+## 10. Check and show
 
 1. Validate: `node "${CLAUDE_PLUGIN_ROOT}/scripts/validate.mjs" .bumpist/state.json .bumpist/data-model.json .bumpist/catalog.json .bumpist/screens.json .bumpist/decisions.json`. Fix everything it reports.
-2. `node "${CLAUDE_PLUGIN_ROOT}/scripts/preview.mjs" .bumpist` writes `.bumpist/preview/index.html`: the chosen comp for the core screen, wireframes for the others. Open it for the person and tell them what to look at: each screen's parts, what it says when empty or broken, and that the other screens will be built in the chosen comp's look.
+2. `node "${CLAUDE_PLUGIN_ROOT}/scripts/preview.mjs" .bumpist` writes `.bumpist/preview/index.html`: the drawn core screen, wireframes for the others. Open it for the person and tell them what to look at: the core screen as oh-my-design drew it, each other screen's parts, what it says when empty or broken, and that the other screens will be built in the same look.
 
 ## Human check
 
-1. Summarise in a few lines: the screens and what each is for, the chosen comp and its reference, the mode, the tone, and anything you decided for them (`제가 정한 것`).
-2. Decision card: `이대로 좋아요 (추천)`, `화면이나 문구를 바꾸고 싶어요`, `다른 시안을 다시 고를래요`. On a change, update the files, validate, regenerate the preview and ask again; "다른 시안" goes back to step 6 with the current comps. Record each change as a decision.
+1. Summarise in a few lines: the screens and what each is for, the chosen comp and its reference, the mode, the tone, what oh-my-design's review still flags, and anything you decided for them (`제가 정한 것`).
+2. Decision card: `이대로 좋아요 (추천)`, `화면이나 문구를 바꾸고 싶어요`, `다른 시안을 다시 고를래요`. On a change to the core screen, ask oh-my-design for it (`omd:apply` on the final comp), review it as step 9 says, regenerate the preview and ask again. "다른 시안" goes back to step 6 with the current comps. Record each change as a decision.
 3. Don't change `stage` before approval. On approval append `{ "stage": "design", "by": "<name>", "at": "<ISO time>" }` to `approvals`, set `stage` to `"design"` and `updatedAt`, and validate `.bumpist/state.json`.
 4. Don't start stage 4.
 
 ## Rules
 
 - No look of your own: every color, font, radius and layout rule comes from a reference DESIGN.md, bumpist-design's paper theme, or the person.
+- Never write or edit a comp's HTML: `specimen.mjs` draws the options and oh-my-design draws the core screen. Never edit `DESIGN.md` by hand: `design-md.mjs` writes it.
 - Screens use only catalog components and only Bumpist tokens.
 - No invented content: product names, numbers, testimonials and logos come from the person or stay out.
 - Keep `screens.json` to the first version. Everything else goes to the PRD's `Could` or `Won't`.

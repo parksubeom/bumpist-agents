@@ -2,7 +2,7 @@
 // Checks the tools a stage needs and says, in plain words, how to fix what is missing.
 //   node doctor.mjs [--for <stage>] [--json]
 // Without --for it checks everything. Exit 1 when something a requested stage needs is missing;
-// optional skills (oh-my-design) are listed with their fix but never fail the check.
+// optional tools are listed with their fix but never fail the check.
 // It only reads: versions, login status and Claude Code's plugin list. It never installs anything.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -48,14 +48,21 @@ export function impeccableFor(cwd, plugins = installedPlugins()) {
   return { ok: false, why: "elsewhere", where: entries.map((e) => e.projectPath).filter(Boolean) };
 }
 
-// oh-my-design skills (github.com/kwakseongjae/oh-my-design, MIT), installed one by one with the skills CLI.
-// Not the whole bundle: its omd-init and omd-autopilot write DESIGN.md and build screens themselves,
-// which is the design and build stages' job here.
+// oh-my-design (github.com/kwakseongjae/oh-my-design, MIT) draws the core screen in the design stage
+// (omd:landing for a landing page, omd:apply for an app screen) and reviews it (omd-designer-review).
+// Its whole bundle is installed, because those skills hand work to its sub-agents. The pipeline calls
+// the skills it needs by name; omd-init and omd-autopilot are never used, since the design stage owns
+// DESIGN.md and the screens.
 export const OMD_SKILLS = {
+  "omd-landing": "소개 페이지 그리기",
+  "omd-apply": "앱 화면 그리기",
+  "omd-designer-review": "DESIGN.md 대비 화면 검수",
   hangul: "한국어 줄바꿈, 글자 간격, 문구 규칙",
   "omd-slop-audit": "생성한 티가 나는 화면",
   "omd-restraint": "첫 화면의 요소 수와 강조색 수",
 };
+export const OMD_AGENTS = ["omd-art-director", "omd-designer-review"];
+export const OMD_INSTALL = "npx oh-my-design-cli@latest install-skills --agent claude-code --all --global";
 
 // A Claude Code skill is usable when its SKILL.md is in the user's or this project's .claude/skills
 // (where `npx skills add ... -a claude-code` puts it, with or without -g).
@@ -65,10 +72,17 @@ export function skillFor(name, cwd, base = process.env.CLAUDE_CONFIG_DIR ?? join
   return where ? { ok: true, where } : { ok: false };
 }
 
+// The bundle is usable when every listed skill and sub-agent is in the user's or this project's .claude.
+export function omdFor(cwd, base = process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude")) {
+  const missingSkills = Object.keys(OMD_SKILLS).filter((n) => !skillFor(n, cwd, base).ok);
+  const missingAgents = OMD_AGENTS.filter((a) => ![join(base, "agents", `${a}.md`), join(resolve(cwd), ".claude", "agents", `${a}.md`)].some(existsSync));
+  return { ok: !missingSkills.length && !missingAgents.length, missing: [...missingSkills, ...missingAgents.map((a) => `${a} 역할`)] };
+}
+
 export const STAGE_NEEDS = {
   brief: [],
   spec: [],
-  design: ["node", "impeccable"],
+  design: ["node", "impeccable", "oh-my-design"],
   scaffold: ["node", "git", "pnpm"],
   plan: [],
   build: ["node", "git", "pnpm", "impeccable"],
@@ -79,9 +93,8 @@ export const STAGE_NEEDS = {
 
 // Used when installed, reported when not, never blocking: the stage runs without them.
 export const STAGE_OPTIONAL = {
-  design: ["hangul"],
-  build: ["hangul"],
-  verify: ["omd-slop-audit", "omd-restraint"],
+  build: ["oh-my-design"],
+  verify: ["oh-my-design"],
 };
 
 export function doctor(cwd = process.cwd()) {
@@ -126,15 +139,13 @@ export function doctor(cwd = process.cwd()) {
     "화면 품질 도구 impeccable 이 필요해요. 이 대화창에 `/plugin marketplace add pbakaus/impeccable` 를 입력하고, 이어서 `/plugin install impeccable@impeccable` 을 입력해 설치 범위를 user 로 골라 주세요. 그다음 Claude Code 를 다시 열어 주세요.",
   );
 
-  for (const [name, what] of Object.entries(OMD_SKILLS)) {
-    const skill = skillFor(name, cwd);
-    add(
-      name,
-      skill.ok,
-      skill.ok ? `oh-my-design ${name}` : `oh-my-design ${name} 없음 (${what})`,
-      `없어도 진행돼요. 이 스킬이 있으면 ${what}까지 확인해요. 쓰려면 이 대화창에 \`! npx skills add kwakseongjae/oh-my-design --skill ${name} -a claude-code -g\` 를 입력한 뒤 Claude Code 를 다시 열어 주세요.`,
-    );
-  }
+  const omd = omdFor(cwd);
+  add(
+    "oh-my-design",
+    omd.ok,
+    omd.ok ? "oh-my-design 스킬과 검수 역할" : `oh-my-design 없음: ${omd.missing.join(", ")}`,
+    `화면을 그리고 검수하는 oh-my-design 이 필요해요. 이 대화창에 \`! ${OMD_INSTALL}\` 를 입력해 주세요. 사용자 폴더(~/.claude)에 스킬, 검수 역할, 참고 디자인 목록을 넣고, 이 프로젝트 파일과 훅은 건드리지 않아요. 그다음 Claude Code 를 다시 열어 주세요.`,
+  );
   return checks;
 }
 
@@ -148,7 +159,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     process.exit(2);
   }
   const checks = doctor();
-  const optional = stage ? (STAGE_OPTIONAL[stage] ?? []) : Object.keys(OMD_SKILLS);
+  const optional = stage ? (STAGE_OPTIONAL[stage] ?? []) : [];
   const needed = stage ? STAGE_NEEDS[stage] : checks.map((c) => c.id).filter((id) => !optional.includes(id));
   const missing = checks.filter((c) => needed.includes(c.id) && !c.ok);
   const missingOptional = checks.filter((c) => optional.includes(c.id) && !c.ok);

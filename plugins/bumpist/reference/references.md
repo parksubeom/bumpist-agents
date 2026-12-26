@@ -1,6 +1,6 @@
 # Reference designs
 
-The design stage builds its comps on documented design systems of real services. The agent doesn't invent a look: every color, radius, font and layout rule in a comp traces back to a reference's DESIGN.md or to bumpist-design's paper theme.
+The design stage builds its comps on documented design systems of real services. The agent doesn't invent a look: every color, radius, font and layout rule in a comp traces back to a reference's DESIGN.md or to bumpist-design's paper theme. The agent doesn't write a comp's HTML either: `specimen.mjs` generates the options from the references, and oh-my-design draws the chosen one.
 
 ## The archives
 
@@ -29,7 +29,13 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/references.mjs" get <id>... [--source omd|aw
 
 ## Mapping a reference onto bumpist-design (C1)
 
-Copy `.bumpist/.cache/bumpist-design/packages/tokens/src/themes/paper.tokens.json` to `.bumpist/comps/<screen>/<option>/theme.tokens.json`. Set `id` to `<service id>-<option letter>` (lowercase, dashes), `name` to `<reference name> 참고`, remove `contrast` and `status`, then replace values from the reference:
+Copy `.bumpist/.cache/bumpist-design/packages/tokens/src/themes/paper.tokens.json` to `.bumpist/comps/<screen>/<option>/theme.tokens.json`. Set `id` to `<service id>-<option letter>` (lowercase, dashes), `name` to `<reference name> 참고`, remove `contrast` and `status`, and add the reference from its `SOURCE.json`:
+
+```json
+"reference": { "archive": "oh-my-design" | "awesome-design-md", "id": "<id>", "commit": "<commit>", "url": "<link>" }
+```
+
+bumpist-design's gate lets a theme with a `reference` keep the reference's radii. Then replace values from the reference:
 
 | C1 value | Take it from the reference | When the reference has none |
 | --- | --- | --- |
@@ -43,7 +49,8 @@ Copy `.bumpist/.cache/bumpist-design/packages/tokens/src/themes/paper.tokens.jso
 | `inputs.accent`, light `accent` | a second brand hue used for highlights. Not an error red, not a grey. | paper's |
 | light `accent-fg` | `on-accent` | paper's |
 | light `input` | `border`, `input` or `divider` | paper's |
-| `inputs.radius` | the control or card radius in `rounded`, moved to 12 or 16 (UI-005 allows only these) | 12 |
+| `inputs.radius` | the button and input radius in `rounded` or `components` (a whole number of px, 0 to 32) | 12 |
+| `inputs.radiusContainer` | the card radius in `rounded` or `components` (0 to 32). A pill (9999px) stays in DESIGN.md; the specimen draws pills from `components`. | 16 |
 | `inputs.fontHeading`, `inputs.fontBody` | `fonts` and the "brand face, substitute, safe default" text, in this order: the Latin face (the brand face only when the file says its licence lets anyone install it, otherwise its substitute), the Hangul substitute (or paper's `Pretendard Variable` when the file names none and the service is Korean), the safe defaults, then `system-ui, sans-serif`. A brand face that can't be redistributed never goes in. | paper's |
 | `inputs.motion` | the base duration in Motion & Easing | paper's |
 | dark `sys.color` | the reference's dark values when it documents them: `darkFrom: "reference"` | paper's dark values with the reference's primary, made lighter until the gate passes: `darkFrom: "paper"` |
@@ -66,21 +73,33 @@ Every option folder has a `SOURCE.md`. It starts with the reference id, archive,
 | light bg | #FEFEFE | colors.canvas #ffffff, moved off pure white (UI-003) |
 | light primary | #1470F5 | colors.primary #3182f6, lightness lowered by the gate (4.5:1 with on-primary) |
 | light surface | #F2F4F6 | colors.surface |
-| radius | 12 | rounded.button-medium 10px and button-large 14px, moved to 12 (UI-005) |
+| radius | 10 | rounded.button-medium 10px |
+| radius container | 16 | rounded.card 16px |
 | dark (all but primary) | paper | the reference documents no dark values |
 ```
 
-## What a comp takes from the reference
+## What a specimen takes from the reference
 
-- **From the reference DESIGN.md:** layout pattern and density (Layout), type scale (`typography`: size, weight, line height, letter spacing), component shapes (Components: button height, input style, card style), spacing steps (`spacing`), elevation, and its Do's and Don'ts.
-- **From the service:** what is on the screen (`.bumpist/briefs/<screen>.md`) and every word (`copy` in `.bumpist/screens.json`).
-- **From the tokens only:** colors through `var(--bp-sys-color-*)`, radii through `var(--bp-sys-radius-control)` and `var(--bp-sys-radius-container)`, the shadow through `var(--bp-sys-shadow-overlay)`, and the theme's two font stacks.
-- **Never:** the reference's logo, product name, mascot, illustrations, photos, page copy, or a brand face its licence keeps to the company. The comp is this service drawn in the reference's design language, not a copy of the reference's page.
-- Korean text follows the reference's CJK Typesetting section when it has one, and the oh-my-design `hangul` skill when it is installed.
+`specimen.mjs` draws every option on one fixed arrangement (a header, the screen's title, lead, field and buttons, then a few result cards), so what differs between options is only what their references say:
+
+- **From the reference DESIGN.md front matter:** the type scale (`typography`: the title, section, body and small roles, each with size, weight, line height and letter spacing) and the control shapes (`components`: button and input height and padding, pill buttons, flat or filled cards). A role or shape the file doesn't give falls back to paper's.
+- **From the option's tokens:** colors through `var(--bp-sys-color-*)`, radii through `var(--bp-sys-radius-*)`, and the theme's two font stacks.
+- **From the service:** every word, through `content.json`, whose values are keys of the screen's `copy`.
+- **Never:** the reference's logo, product name, mascot, illustrations, photos, page copy, or a brand face its licence keeps to the company.
+
+Fonts: the specimens load open-licence faces that the theme stacks name (Pretendard, Inter, IBM Plex Sans) from `.bumpist/.cache/fonts/`, which `specimen.mjs` fills from jsDelivr. A face outside that list shows as the first face installed on the person's computer. Say so when you show them.
 
 `node "${CLAUDE_PLUGIN_ROOT}/scripts/choose.mjs" .bumpist <screen> --check` refuses raw colors, fonts outside the theme, raw radii, scripts and outside files.
 
-Comps can't load web fonts, so the browser shows the first face of the stack that is installed on the person's computer. Say so when you show them. The built service loads the fonts.
+## What oh-my-design takes for the core screen
+
+After the pick, oh-my-design draws the core screen once (`omd:landing` for a landing page, `omd:apply` on the chosen specimen for an app screen). It reads:
+
+- `DESIGN.md` at the project root, written by `design-md.mjs`: the colors after the gate, the reference's type scale, radii, spacing and component shapes.
+- The reference DESIGN.md that `DESIGN.md` points at: layout pattern and density, component anatomy, elevation, and the Do's and Don'ts.
+- The screen's brief (`.bumpist/briefs/<screen>.md`), its `blocks`, and every word from `copy`.
+
+Its own checks (`npx -y oh-my-design-cli@latest check render|contrast|landing <file>`) and the `omd-designer-review` sub-agent review the result. Korean text follows the reference's CJK Typesetting section when it has one, and oh-my-design's `hangul` skill.
 
 ## Credit
 
