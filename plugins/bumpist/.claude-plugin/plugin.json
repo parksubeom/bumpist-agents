@@ -1,7 +1,7 @@
 {
   "name": "bumpist",
-  "version": "0.1.0",
-  "description": "Bumpist agent pipeline: from a one-line idea to a published service. The person makes decisions on clickable cards; the pipeline builds on bumpist-code rules, bumpist-design tokens, bumpist-ship CI and impeccable for UI quality.",
+  "version": "0.2.0",
+  "description": "Bumpist agent pipeline: from a one-line idea to a published service. The person makes decisions on clickable cards; the person picks the look from comps drawn from real design systems (oh-my-design, awesome-design-md); the pipeline builds on bumpist-code rules, bumpist-design tokens, bumpist-ship CI and impeccable for UI quality.",
   "author": {
     "name": "parksubeom"
   },

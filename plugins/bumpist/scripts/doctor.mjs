@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Checks the tools a stage needs and says, in plain words, how to fix what is missing.
 //   node doctor.mjs [--for <stage>] [--json]
-// Without --for it checks everything. Exit 1 when something a requested stage needs is missing.
+// Without --for it checks everything. Exit 1 when something a requested stage needs is missing;
+// optional skills (oh-my-design) are listed with their fix but never fail the check.
 // It only reads: versions, login status and Claude Code's plugin list. It never installs anything.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -47,7 +48,24 @@ export function impeccableFor(cwd, plugins = installedPlugins()) {
   return { ok: false, why: "elsewhere", where: entries.map((e) => e.projectPath).filter(Boolean) };
 }
 
-const STAGE_NEEDS = {
+// oh-my-design skills (github.com/kwakseongjae/oh-my-design, MIT), installed one by one with the skills CLI.
+// Not the whole bundle: its omd-init and omd-autopilot write DESIGN.md and build screens themselves,
+// which is the design and build stages' job here.
+export const OMD_SKILLS = {
+  hangul: "한국어 줄바꿈, 글자 간격, 문구 규칙",
+  "omd-slop-audit": "생성한 티가 나는 화면",
+  "omd-restraint": "첫 화면의 요소 수와 강조색 수",
+};
+
+// A Claude Code skill is usable when its SKILL.md is in the user's or this project's .claude/skills
+// (where `npx skills add ... -a claude-code` puts it, with or without -g).
+export function skillFor(name, cwd, base = process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude")) {
+  const places = [join(base, "skills", name), join(resolve(cwd), ".claude", "skills", name)];
+  const where = places.find((p) => existsSync(join(p, "SKILL.md")));
+  return where ? { ok: true, where } : { ok: false };
+}
+
+export const STAGE_NEEDS = {
   brief: [],
   spec: [],
   design: ["node", "impeccable"],
@@ -57,6 +75,13 @@ const STAGE_NEEDS = {
   verify: ["node", "git", "pnpm", "impeccable"],
   ship: ["node", "git", "pnpm", "gh"],
   retro: ["git"],
+};
+
+// Used when installed, reported when not, never blocking: the stage runs without them.
+export const STAGE_OPTIONAL = {
+  design: ["hangul"],
+  build: ["hangul"],
+  verify: ["omd-slop-audit", "omd-restraint"],
 };
 
 export function doctor(cwd = process.cwd()) {
@@ -100,6 +125,16 @@ export function doctor(cwd = process.cwd()) {
     imp.ok ? `impeccable ${imp.version}` : imp.why === "elsewhere" ? `다른 폴더에만 설치됨: ${imp.where.join(", ")}` : "impeccable 없음",
     "화면 품질 도구 impeccable 이 필요해요. 이 대화창에 `/plugin marketplace add pbakaus/impeccable` 를 입력하고, 이어서 `/plugin install impeccable@impeccable` 을 입력해 설치 범위를 user 로 골라 주세요. 그다음 Claude Code 를 다시 열어 주세요.",
   );
+
+  for (const [name, what] of Object.entries(OMD_SKILLS)) {
+    const skill = skillFor(name, cwd);
+    add(
+      name,
+      skill.ok,
+      skill.ok ? `oh-my-design ${name}` : `oh-my-design ${name} 없음 (${what})`,
+      `없어도 진행돼요. 이 스킬이 있으면 ${what}까지 확인해요. 쓰려면 이 대화창에 \`! npx skills add kwakseongjae/oh-my-design --skill ${name} -a claude-code -g\` 를 입력한 뒤 Claude Code 를 다시 열어 주세요.`,
+    );
+  }
   return checks;
 }
 
@@ -113,12 +148,15 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     process.exit(2);
   }
   const checks = doctor();
-  const needed = stage ? STAGE_NEEDS[stage] : checks.map((c) => c.id);
+  const optional = stage ? (STAGE_OPTIONAL[stage] ?? []) : Object.keys(OMD_SKILLS);
+  const needed = stage ? STAGE_NEEDS[stage] : checks.map((c) => c.id).filter((id) => !optional.includes(id));
   const missing = checks.filter((c) => needed.includes(c.id) && !c.ok);
-  if (json) console.log(JSON.stringify({ stage, checks, missing: missing.map((c) => c.id) }, null, 2));
+  const missingOptional = checks.filter((c) => optional.includes(c.id) && !c.ok);
+  if (json) console.log(JSON.stringify({ stage, checks, missing: missing.map((c) => c.id), missingOptional: missingOptional.map((c) => c.id) }, null, 2));
   else {
     console.log(stage ? `${stage} 단계 준비 확인` : "준비 확인");
     for (const c of checks) if (needed.includes(c.id)) console.log(` ${c.ok ? "✓" : "✗"} ${c.detail}${c.ok ? "" : `\n   → ${c.fix}`}`);
+    for (const c of checks) if (optional.includes(c.id)) console.log(` ${c.ok ? "✓" : "·"} (선택) ${c.detail}${c.ok ? "" : `\n   → ${c.fix}`}`);
     if (!missing.length) console.log("준비가 다 됐어요.");
   }
   process.exit(missing.length ? 1 : 0);

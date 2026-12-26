@@ -193,6 +193,10 @@
         "theme": {
           "type": "string"
         },
+        "mode": {
+          "enum": ["light", "dark", "system"],
+          "description": "the service's light or dark look, picked with the comps; system follows the device"
+        },
         "screens": {
           "type": "array",
           "items": {
@@ -250,6 +254,11 @@
                   "type": "string"
                 },
                 "description": "C6 entity names this screen reads or writes"
+              },
+              "comp": {
+                "type": "string",
+                "pattern": "^\\.bumpist/comps/[a-z0-9][a-z0-9-]*/[a-z]/index\\.html$",
+                "description": "the comp the person picked for this screen, relative to the service folder; build matches its layout"
               }
             }
           }

@@ -53,7 +53,7 @@ Then follow bumpist-code's Next.js track exactly, reading the files from the clo
 ## 4. The look
 
 1. Copy `.bumpist/tokens/tokens.css` and `.bumpist/tokens/tailwind.css` to `src/app/styles/bumpist/`. Replace the generated `src/app/globals.css` with `@import "tailwindcss";`, then the two Bumpist files, then a `body` rule using the theme's `fontBody` (from `.bumpist/theme.tokens.json`, or paper's in the bumpist-design cache), plus `@media (prefers-reduced-motion: reduce)` handling.
-2. In the root layout set `<html lang="<language>" data-theme="<theme id>" data-mode="light" data-profile="<profile>">`. Follow the system's dark mode with a tiny inline script that sets `data-mode` from `prefers-color-scheme` before paint. For a route map, put `data-profile` on the layout of each route group (`/admin` → `workspace`).
+2. In the root layout set `<html lang="<language>" data-theme="<theme id>" data-mode="<mode>" data-profile="<profile>">`. The mode is `mode` in `.bumpist/screens.json`, the one the person picked on the comp page: `light` or `dark` stays fixed. `system` (or no `mode`) starts as `light`, and a tiny inline script sets `data-mode` from `prefers-color-scheme` before paint. For a route map, put `data-profile` on the layout of each route group (`/admin` → `workspace`).
 3. Remove create-next-app's sample page, images and colors. The home page shows the service name only until stage 6.
 
 ## 5. Base components

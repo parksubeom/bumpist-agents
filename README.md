@@ -1,14 +1,14 @@
 <h1 align="center"><img src="./assets/banner.svg" alt="bumpist-agents" width="100%"></h1>
 
 <p align="center">
-  <img alt="버전 0.1.0" src="https://img.shields.io/badge/version-0.1.0-4F46E5?style=flat-square">
+  <img alt="버전 0.2.0" src="https://img.shields.io/badge/version-0.2.0-4F46E5?style=flat-square">
   <img alt="라이선스: MIT" src="https://img.shields.io/badge/license-MIT-555555?style=flat-square">
 </p>
 
 만들고 싶은 서비스를 한 줄로 말하면, Claude Code가 질문을 하나씩 하면서 기획서, 화면 설계, Next.js 코드, 검사, 배포를 순서대로 진행하는 플러그인이에요. 사람은 질문에 답하고, 정해진 네 지점에서 결과를 보고 다음으로 넘길지 정해요.
 
 > [!NOTE]
-> 0.1.0이에요. 단계별 스킬 10개와 검사 스크립트가 들어 있고, 스크립트 테스트 29개가 통과해요. 이 플러그인으로 실제 서비스를 처음부터 끝까지 만들어 본 적은 아직 없어요. 쓰다가 막히면 [이슈](https://github.com/parksubeom/bumpist-agents/issues)로 알려 주세요.
+> 0.2.0이에요. 단계별 스킬 10개와 검사 스크립트가 들어 있고, 스크립트 테스트 45개가 통과해요. 이 플러그인으로 실제 서비스를 처음부터 끝까지 만들어 본 적은 아직 없어요. 쓰다가 막히면 [이슈](https://github.com/parksubeom/bumpist-agents/issues)로 알려 주세요.
 
 ## 준비물
 
@@ -29,6 +29,14 @@ claude plugin install impeccable@impeccable
 
 Claude Code 대화창에서 `/plugin`으로 설치해도 돼요. 그때는 impeccable의 설치 범위를 user로 골라야 어느 폴더에서든 쓸 수 있어요.
 
+[oh-my-design](https://github.com/kwakseongjae/oh-my-design)의 스킬 세 개는 설치하지 않아도 진행돼요. 설치하면 화면 설계와 만들기에서 한국어 줄바꿈과 문구 규칙(hangul)을 따르고, 검사에서 생성한 티가 나는 화면(omd-slop-audit)과 첫 화면 요소 수(omd-restraint)를 같이 봐요.
+
+```sh
+npx skills add kwakseongjae/oh-my-design --skill hangul -a claude-code -g
+npx skills add kwakseongjae/oh-my-design --skill omd-slop-audit -a claude-code -g
+npx skills add kwakseongjae/oh-my-design --skill omd-restraint -a claude-code -g
+```
+
 ## 시작
 
 새 서비스용 빈 폴더에서 Claude Code를 열고 입력해요.
@@ -47,7 +55,7 @@ Claude Code 대화창에서 `/plugin`으로 설치해도 돼요. 그때는 impec
 | --- | --- |
 | 누구를 위한 서비스인지, 무엇이 되면 성공인지 | 프레임워크, 폴더 구조, 라이브러리 |
 | 첫 버전에 넣을 기능 | 데이터 표와 권한 |
-| 휴대폰용인지 컴퓨터용인지, 색, 말투 | 부품, 간격, 글자 대비 |
+| 휴대폰용인지 컴퓨터용인지, 참고할 서비스와 시안, 말투 | 부품, 간격, 글자 대비 |
 | 화면마다 쓰는 문장 | 테스트, 검사, 커밋 메시지 |
 | 저장소를 만들지, 배포할지, 공개할지 | 검사에서 나온 문제를 고치는 방법 |
 
@@ -57,7 +65,7 @@ Claude Code 대화창에서 `/plugin`으로 설치해도 돼요. 그때는 impec
 
 1. **인터뷰**: 누가 쓰는지, 무엇이 되면 성공인지 정해요. (사람 확인)
 2. **기획**: 기능의 우선순위, 데이터, 누가 무엇을 볼 수 있는지 정해요. (사람 확인)
-3. **화면 설계**: 색, 화면, 화면마다 쓸 문장을 정하고 미리보기 페이지로 봐요. (사람 확인)
+3. **화면 설계**: 화면과 화면마다 쓸 문장을 정해요. 핵심 화면은 실제 서비스의 디자인 시스템을 참고한 시안 여러 개를 브라우저에서 나란히 보고 하나를 골라요. 밝은 화면과 어두운 화면도 그 자리에서 바꿔 봐요. (사람 확인)
 4. **세팅**: Next.js 프로젝트와 데이터베이스를 만들고 처음 띄워 봐요.
 5. **작업 나누기**: 만들 것을 작은 작업으로 쪼개요.
 6. **만들기**: 작업을 하나씩 만들고, 작업마다 커밋해요. 핵심 화면은 먼저 보여 줘요.
@@ -77,7 +85,7 @@ Claude Code 대화창에서 `/plugin`으로 설치해도 돼요. 그때는 impec
 | 시작·이어 하기 | `/bumpist:start` | `state.json`, `decisions.json` |
 | 1 인터뷰 | `/bumpist:brief` | `brief.md` |
 | 2 기획 | `/bumpist:spec` | `prd.md`, `data-model.json` |
-| 3 화면 설계 | `/bumpist:design` | `PRODUCT.md`, `DESIGN.md`, `screens.json`, `catalog.json`, `tokens/`, `preview/` |
+| 3 화면 설계 | `/bumpist:design` | `PRODUCT.md`, `DESIGN.md`, `screens.json`, `catalog.json`, `references/`, `comps/`, `tokens/`, `preview/` |
 | 4 세팅 | `/bumpist:scaffold` | Next.js 프로젝트, `supabase/migrations/`, CI |
 | 5 작업 나누기 | `/bumpist:plan` | `tasks.json` |
 | 6 만들기 | `/bumpist:build` | 작업마다 커밋 하나 |
@@ -90,7 +98,7 @@ Claude Code 대화창에서 `/plugin`으로 설치해도 돼요. 그때는 impec
 ## 무엇을 따라 만드나요
 
 - **코드**: 4단계에서 [bumpist-code](https://github.com/parksubeom/bumpist-code)의 Next.js 규칙과 스킬을 프로젝트에 설치하고, 그 뒤의 코드는 그 규칙대로 써요.
-- **색과 글꼴**: [bumpist-design](https://github.com/parksubeom/bumpist-design)의 paper 테마에서 시작해요. 브랜드 색을 넣으면 글자 대비(4.5:1)와 디자인 원칙 검사를 통과할 때까지 밝기만 조정하고, 색이 바뀌었으면 알려 줘요.
+- **색, 글꼴, 배치**: 사람이 고른 참고 서비스의 DESIGN.md에서 가져와요. DESIGN.md는 [oh-my-design](https://github.com/kwakseongjae/oh-my-design)과 [awesome-design-md](https://github.com/VoltAgent/awesome-design-md)에서 받고, 받은 커밋을 기록해요. 색은 [bumpist-design](https://github.com/parksubeom/bumpist-design) 테마의 자리에 옮긴 뒤 글자 대비(4.5:1)와 디자인 원칙 검사를 통과할 때까지 밝기만 조정해요. 값마다 어디서 왔는지 시안 폴더의 `SOURCE.md`에 남아요. 참고 서비스의 로고, 이름, 전용 글꼴은 가져오지 않아요.
 - **부품**: 버튼, 입력창, 대화상자 같은 부품 16개는 `@bumpist/ui`를 설치해서 써요. npm에서 받을 수 없으면 같은 16개를 앱 안에 만들어요.
 - **데이터 권한**: 2단계에서 정한 "누가 무엇을 볼 수 있는지"를 Supabase의 행 단위 보안 정책으로 만들어요. 0.1.0을 만들 때 생성한 정책을 Postgres(PGlite)에서 돌려, 다른 사람이나 다른 팀의 행에 닿지 않는 것을 시나리오 15개로 확인했어요([#15](https://github.com/parksubeom/bumpist-agents/pull/15)).
 - **배포**: GitHub 저장소가 있으면 [bumpist-ship](https://github.com/parksubeom/bumpist-ship)의 워크플로가 PR마다 미리보기 주소를 만들고, 없으면 내 컴퓨터에서 Vercel CLI로 배포해요.
@@ -111,7 +119,7 @@ Claude Code 대화창에서 `/plugin`으로 설치해도 돼요. 그때는 impec
 
 - Next.js, Supabase, Vercel이 아닌 조합으로 만들고 싶어요.
 - 사람 확인 없이 끝까지 자동으로 돌리고 싶어요. 네 번의 확인을 건너뛰는 설정은 없어요.
-- 테마를 처음부터 새로 만들고 싶어요. 지금은 paper 테마에서 색을 바꾸는 것까지만 돼요.
+- 참고 서비스 없이 테마를 처음부터 새로 만들고 싶어요. 지금은 두 아카이브에 있는 디자인 시스템이나 paper 테마에서 시작하는 것만 돼요.
 
 <details>
 <summary>다른 도구와 주고받는 파일 형식</summary>
@@ -137,6 +145,8 @@ C2 부품 목록 형식에 맞춘 다른 디자인 시스템도 쓸 수 있어�
 | [claude-distill](https://github.com/parksubeom/claude-distill) | Claude Code 세션에서 알게 된 것과 함정을 기록하는 훅 |
 
 impeccable은 Paul Bakaus의 별도 프로젝트(Apache-2.0)예요. 이 저장소에 들어 있지 않고 따로 설치해요.
+
+oh-my-design(kwakseongjae)과 awesome-design-md(VoltAgent)도 각자의 MIT 프로젝트예요. 이 저장소에는 들어 있지 않아요. 화면 설계 단계에서 고른 서비스의 DESIGN.md만 받아 와요.
 
 ## 라이선스
 

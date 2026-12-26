@@ -16,7 +16,7 @@
 //   node validate.mjs <file>... [--approved <stage>]
 // Prints a reason per problem and exits 1 if any file fails.
 import { existsSync, readFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -145,7 +145,7 @@ function profileFor(route, profile) {
   return prefixes.length ? profile[prefixes[0]] : undefined;
 }
 
-function screenRules(doc, errors, sibling) {
+function screenRules(doc, errors, sibling, dir) {
   const screens = Array.isArray(doc.screens) ? doc.screens : [];
   for (const id of new Set(duplicates(screens.map((s) => s.id)))) errors.push(`screens: id "${id}" is used more than once`);
   for (const r of new Set(duplicates(screens.map((s) => s.route)))) errors.push(`screens: route "${r}" is used more than once`);
@@ -163,6 +163,9 @@ function screenRules(doc, errors, sibling) {
     if (typeof s.route === "string" && !s.route.startsWith("/")) errors.push(`${where}.route: "${s.route}" must start with "/"`);
     if (Array.isArray(s.states) && !s.states.includes("ready")) errors.push(`${where}.states: must include "ready"`);
     if (Array.isArray(s.blocks) && s.blocks.length === 0) errors.push(`${where}.blocks: needs at least 1 block`);
+    // The chosen comp is a file in the service folder (the folder that holds .bumpist/).
+    if (typeof s.comp === "string" && s.comp.startsWith(".bumpist/comps/") && !s.comp.includes("..") && dir && !existsSync(resolve(dirname(dir), s.comp)))
+      errors.push(`${where}.comp: ${s.comp} not found`);
     if (entities)
       for (const e of s.entities ?? [])
         if (!entities.has(e)) errors.push(`${where}.entities: "${e}" is not an entity in data-model.json`);
@@ -238,9 +241,9 @@ function qualityRules(doc, errors) {
 
 const C4 = (def, label, rules) => ({
   label,
-  validate(doc, errors, sibling) {
+  validate(doc, errors, sibling, dir) {
     check(doc, WORKSPACE.$defs[def], WORKSPACE, "", errors);
-    rules?.(doc, errors, sibling);
+    rules?.(doc, errors, sibling, dir);
   },
 });
 
@@ -312,7 +315,7 @@ for (const file of args) {
     }
   }
   if (doc !== undefined) {
-    kind.validate(doc, errors, siblingOf(file));
+    kind.validate(doc, errors, siblingOf(file), dirname(resolve(file)));
     if (approved && basename(file) === "state.json" && !(doc.approvals ?? []).some((a) => a?.stage === approved))
       errors.push(`approvals: no approval for stage "${approved}"`);
   }

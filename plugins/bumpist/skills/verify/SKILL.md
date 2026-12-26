@@ -29,7 +29,7 @@ Run each one in the service folder and keep its result as a C5 check (`id`, `sta
 | `e2e` | `pnpm exec playwright test --grep-invert @a11y` (first time: `pnpm exec playwright install chromium`) | yes |
 | `a11y` | `pnpm exec playwright test --grep @a11y` | yes |
 | `review` | bumpist-code `review-changes` skill on `git diff main...HEAD`. Any High finding → `failure`; only Medium → `warning`; otherwise `success` | yes |
-| `visual-qa` | impeccable `critique <route>` for each screen route and `audit src/app`, with the dev server running under `BUMPIST_DATA=preview`. `score` is the average critique score as 0–100. Without impeccable: `skipped` | no (ADR-012) |
+| `visual-qa` | impeccable `critique <route>` for each screen route and `audit src/app`, with the dev server running under `BUMPIST_DATA=preview`. `score` is the average critique score as 0–100. When installed, also the oh-my-design skills `omd-slop-audit` (signs that a screen was generated) and `omd-restraint` (too many elements or accents on a first screen) on each route, as their SKILL.md describes; their findings go into `details`. The core screen is also compared with the approved comp, and layout or type differences go into `details`. Without impeccable: `skipped` | no (ADR-012) |
 
 A failing check needs a real cause in `details` (the first error, file and line), not "failed".
 
@@ -51,7 +51,7 @@ Validate it with `validate.mjs`. Put the `visual-qa` score into the latest run's
 ## When something blocks
 
 1. For each blocking failure, add a task to `.bumpist/tasks.json` with `from: "verify"`, `done: false`, a plain `title`, `kind` (`screen` with `screen` set when it belongs to one screen, otherwise `infra`), and acceptance lines that say what must be true, ending with "`<check id>` 검사가 통과한다". One task per cause, not per error line.
-2. Also add tasks for impeccable's most severe audit and critique findings (accessibility, broken layouts, unreadable text), even though `visual-qa` doesn't block. List the rest in the report.
+2. Also add tasks for impeccable's most severe audit and critique findings (accessibility, broken layouts, unreadable text) and for a core screen that drifted from its approved comp, even though `visual-qa` doesn't block. List the rest in the report.
 3. Increase `state.retries.verify` by one. Leave `stage` at `"build"`.
 4. Commit `.bumpist/` on the feature branch (`chore(bumpist): 품질 확인 결과`).
 5. Tell the person in two or three plain lines what you found and that you'll fix it and check again ("확인해 보니 고칠 점이 3가지 있어요. 고친 뒤 다시 확인할게요"). `/bumpist:start` sends this back to build. At `retries.verify` ≥ 3 it asks the person instead.
