@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { status } from "../plugins/bumpist/scripts/status.mjs";
 import { previewHtml } from "../plugins/bumpist/scripts/preview.mjs";
-import { impeccableFor, skillFor, STAGE_NEEDS, STAGE_OPTIONAL } from "../plugins/bumpist/scripts/doctor.mjs";
+import { impeccableFor, OMD_AGENTS, OMD_SKILLS, omdFor, skillFor, STAGE_NEEDS, STAGE_OPTIONAL } from "../plugins/bumpist/scripts/doctor.mjs";
 
 const at = "2026-12-13T10:00:00Z";
 function service(files) {
@@ -115,7 +115,7 @@ test("preview: a chosen comp replaces the wireframe and the page follows its mod
   assert.equal(html.match(/frame frame--consumer/g).length, 1, "the screen without a comp keeps its wireframe");
 });
 
-test("doctor: oh-my-design skills are found in the user's or the project's skills folder, and never block a stage", () => {
+test("doctor: oh-my-design is found in the user's or the project's .claude, and the design stage needs it", () => {
   const base = mkdtempSync(join(tmpdir(), "bumpist-claude-"));
   const svc = mkdtempSync(join(tmpdir(), "bumpist-svc-"));
   assert.deepEqual(skillFor("hangul", svc, base), { ok: false });
@@ -126,7 +126,21 @@ test("doctor: oh-my-design skills are found in the user's or the project's skill
   writeFileSync(join(svc, ".claude", "skills", "omd-restraint", "SKILL.md"), "x");
   assert.equal(skillFor("omd-restraint", svc, base).where, join(svc, ".claude", "skills", "omd-restraint"));
   for (const [stage, skills] of Object.entries(STAGE_OPTIONAL)) for (const s of skills) assert.ok(!STAGE_NEEDS[stage].includes(s), `${stage} must not require ${s}`);
-  assert.deepEqual(STAGE_OPTIONAL.verify, ["omd-slop-audit", "omd-restraint"]);
+  assert.ok(STAGE_NEEDS.design.includes("oh-my-design"));
+  assert.deepEqual(STAGE_OPTIONAL.verify, ["oh-my-design"]);
+  const partial = omdFor(svc, base);
+  assert.equal(partial.ok, false);
+  assert.ok(partial.missing.includes("omd-landing") && partial.missing.includes("omd-designer-review"));
+  for (const name of Object.keys(OMD_SKILLS)) {
+    if (!skillFor(name, svc, base).ok) {
+      mkdirSync(join(base, "skills", name));
+      writeFileSync(join(base, "skills", name, "SKILL.md"), "x");
+    }
+  }
+  assert.deepEqual(omdFor(svc, base).missing, OMD_AGENTS.map((a) => `${a} 역할`), "skills alone are not enough: omd:landing hands work to its sub-agents");
+  mkdirSync(join(svc, ".claude", "agents"));
+  for (const a of OMD_AGENTS) writeFileSync(join(svc, ".claude", "agents", `${a}.md`), "x");
+  assert.equal(omdFor(svc, base).ok, true);
 });
 
 test("doctor: impeccable must be usable in this folder", () => {

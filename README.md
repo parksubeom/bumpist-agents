@@ -49,14 +49,19 @@
 
 ![쇼츠 프리플라이트의 승인된 소개 화면 시안. 어두운 바탕에 큰 제목과 출시 알림 신청 칸이 있고, 아래에 60초 시험 영상의 타임라인과 검사 결과 목록이 있다](assets/process/shorts-preflight-design.png)
 
-이 경험으로 0.2.0에서는 에이전트가 화면을 직접 그리지 않게 바꿨어요. 실제 서비스의 디자인 시스템으로 시안 3개를 만들고, 사람이 브라우저에서 보고 골라요. 아래는 같은 소개 화면을 0.2.0으로 다시 돌린 장면이에요. Toss, Linear, Stripe의 DESIGN.md를 참고했어요.
+이 경험으로 0.2.0에서는 에이전트가 화면을 직접 그리지 않게 바꿨어요. 실제 서비스의 DESIGN.md 값으로 스크립트가 시안 3개를 만들고, 사람이 브라우저에서 보고 골라요. 고른 시안은 oh-my-design이 실제 화면으로 그려요. 아래는 다음 버전의 핵심 화면인 검사 결과 화면으로 돌린 장면이에요. Toss, Linear, Stripe의 DESIGN.md를 참고했어요.
 
-![0.2.0의 시안 고르기 페이지. Toss, Linear, Stripe를 참고한 시안 3개가 나란히 있고, 어둡게 버튼을 누르자 세 시안이 모두 어두운 화면으로 바뀐다. B 시안의 '이 시안으로'를 누르고 메모 칸에 'B로 할게요. 결과 카드 간격만 조금 넓혀 주세요.'를 쓴 뒤 보내면 '보냈어요'가 나온다](assets/process/choose-flow.png)
+![0.2.0의 시안 고르기 페이지. Toss, Linear, Stripe를 참고한 검사 결과 화면 시안 3개가 있다. 어둡게를 누르자 세 시안이 어두운 화면으로 바뀌고, 원래 밝기를 누르자 돌아온다. A 시안의 '이 시안 고르기'를 누르고 메모 칸에 'A로 할게요.'를 쓴 뒤 '이 시안으로 보내기'를 누르면 '보냈어요'가 나온다](assets/process/choose-flow.png)
 
-1. 시안마다 참고한 서비스와 DESIGN.md에서 가져온 특징이 위에 적혀 있어요.
-2. 위의 밝게/어둡게 버튼은 세 시안을 한꺼번에 바꿔요.
-3. 마음에 드는 시안의 "이 시안으로"를 누르고 메모를 쓸 수 있어요. 셋 다 아니면 "다시 만들어 주세요"를 눌러요.
-4. 보내면 Claude Code가 고른 시안과 메모를 받아요. 고른 시안의 색이 서비스 테마가 되고, 만들기 단계에서 핵심 화면을 이 시안에 맞춰요.
+1. 시안마다 참고한 서비스와 그 DESIGN.md의 값(색, 제목 크기, 버튼 높이, 둥글기)이 위에 적혀 있어요.
+2. 세 시안은 배치가 같아요. DESIGN.md에서 온 값만 달라서 나란히 비교할 수 있어요.
+3. 위의 원래 밝기, 밝게, 어둡게 버튼은 세 시안을 한꺼번에 바꿔요.
+4. 마음에 드는 시안의 "이 시안 고르기"를 누르고 메모를 쓸 수 있어요. 셋 다 아니면 "다시 만들어 주세요"를 눌러요.
+5. 보내면 Claude Code가 고른 시안과 메모를 받아요. 고른 시안의 테마로 DESIGN.md를 만들고, oh-my-design이 그 DESIGN.md로 핵심 화면을 그려요.
+
+아래는 고른 A 시안을 oh-my-design(`omd:apply`)이 고친 화면이에요. 7분이 걸렸어요. oh-my-design의 화면 검사와 글자 대비 검사에서 실패는 0개였어요. 리뷰에서는 1차에 막는 문제가 1개 나왔고, 고친 뒤 2차에서 0개가 됐어요. 화면의 글자는 모두 screens.json에 정해 둔 문구예요. 영상 미리보기와 소리 파형은 아직 자리 표시예요.
+
+![oh-my-design이 그린 검사 결과 화면. 위에 '확인할 곳 4개' 제목과 파일 정보가 있고, 그 아래 화면과 소리 두 줄의 60초 타임라인에 문제 구간 4곳이 번호로 표시돼 있다. 왼쪽에는 26.5초 멈춘 화면 미리보기 자리가, 오른쪽에는 항목별 통과와 확인 필요 목록과 검사 못 함 항목이 있다](assets/process/omd-result.png)
 
 ### 4. 세팅
 
@@ -90,12 +95,10 @@ claude plugin install impeccable@impeccable
 
 Claude Code 대화창에서 `/plugin`으로 설치해도 돼요. 그때는 impeccable의 설치 범위를 user로 골라야 어느 폴더에서든 쓸 수 있어요.
 
-[oh-my-design](https://github.com/kwakseongjae/oh-my-design)의 스킬 세 개는 설치하지 않아도 진행돼요. 설치하면 화면 설계와 만들기에서 한국어 줄바꿈과 문구 규칙(hangul)을 따르고, 검사에서 생성한 티가 나는 화면(omd-slop-audit)과 첫 화면 요소 수(omd-restraint)를 같이 봐요.
+화면 설계 단계에는 [oh-my-design](https://github.com/kwakseongjae/oh-my-design)도 필요해요. 핵심 화면을 그리고 검사하는 스킬과 리뷰 역할이 들어 있어요. 아래 명령은 내 사용자 폴더(`~/.claude`)에만 설치해요. 서비스 폴더에는 파일을 만들지 않아요. 설치한 뒤에는 Claude Code를 다시 열어요.
 
 ```sh
-npx skills add kwakseongjae/oh-my-design --skill hangul -a claude-code -g
-npx skills add kwakseongjae/oh-my-design --skill omd-slop-audit -a claude-code -g
-npx skills add kwakseongjae/oh-my-design --skill omd-restraint -a claude-code -g
+npx oh-my-design-cli@latest install-skills --agent claude-code --all --global
 ```
 
 ## 시작
@@ -126,7 +129,7 @@ npx skills add kwakseongjae/oh-my-design --skill omd-restraint -a claude-code -g
 
 1. **인터뷰**: 누가 쓰는지, 무엇이 되면 성공인지 정해요. (사람 확인)
 2. **기획**: 기능의 우선순위, 데이터, 누가 무엇을 볼 수 있는지 정해요. (사람 확인)
-3. **화면 설계**: 화면과 화면마다 쓸 문장을 정해요. 핵심 화면은 실제 서비스의 디자인 시스템을 참고한 시안 여러 개를 브라우저에서 나란히 보고 하나를 골라요. 밝은 화면과 어두운 화면도 그 자리에서 바꿔 봐요. (사람 확인)
+3. **화면 설계**: 화면과 화면마다 쓸 문장을 정해요. 핵심 화면은 실제 서비스의 디자인 시스템으로 만든 시안 여러 개를 브라우저에서 나란히 보고 하나를 골라요. 밝은 화면과 어두운 화면도 그 자리에서 바꿔 봐요. 고른 시안으로 oh-my-design이 핵심 화면을 그리고 스스로 검사해요. (사람 확인)
 4. **세팅**: Next.js 프로젝트와 데이터베이스를 만들고 처음 띄워 봐요.
 5. **작업 나누기**: 만들 것을 작은 작업으로 쪼개요.
 6. **만들기**: 작업을 하나씩 만들고, 작업마다 커밋해요. 핵심 화면은 먼저 보여 줘요.
@@ -159,7 +162,7 @@ npx skills add kwakseongjae/oh-my-design --skill omd-restraint -a claude-code -g
 ## 무엇을 따라 만드나요
 
 - **코드**: 4단계에서 [bumpist-code](https://github.com/parksubeom/bumpist-code)의 Next.js 규칙과 스킬을 프로젝트에 설치하고, 그 뒤의 코드는 그 규칙대로 써요.
-- **색, 글꼴, 배치**: 사람이 고른 참고 서비스의 DESIGN.md에서 가져와요. DESIGN.md는 [oh-my-design](https://github.com/kwakseongjae/oh-my-design)과 [awesome-design-md](https://github.com/VoltAgent/awesome-design-md)에서 받고, 받은 커밋을 기록해요. 색은 [bumpist-design](https://github.com/parksubeom/bumpist-design) 테마의 자리에 옮긴 뒤 글자 대비(4.5:1)와 디자인 원칙 검사를 통과할 때까지 밝기만 조정해요. 값마다 어디서 왔는지 시안 폴더의 `SOURCE.md`에 남아요. 참고 서비스의 로고, 이름, 전용 글꼴은 가져오지 않아요.
+- **색, 글꼴, 배치**: 사람이 고른 참고 서비스의 DESIGN.md에서 가져와요. DESIGN.md는 [oh-my-design](https://github.com/kwakseongjae/oh-my-design)과 [awesome-design-md](https://github.com/VoltAgent/awesome-design-md)에서 받고, 받은 커밋을 기록해요. 색은 [bumpist-design](https://github.com/parksubeom/bumpist-design) 테마의 자리에 옮긴 뒤 글자 대비(4.5:1)와 디자인 원칙 검사를 통과할 때까지 밝기만 조정해요. 값마다 어디서 왔는지 시안 폴더의 `SOURCE.md`에 남아요. 시안 HTML은 에이전트가 쓰지 않아요. 스크립트가 참고 서비스의 값으로 만들고, 핵심 화면은 oh-my-design이 그려요. 참고 서비스의 로고, 이름, 전용 글꼴은 가져오지 않아요.
 - **부품**: 버튼, 입력창, 대화상자 같은 부품 16개는 `@bumpist/ui`를 설치해서 써요. npm에서 받을 수 없으면 같은 16개를 앱 안에 만들어요.
 - **데이터 권한**: 2단계에서 정한 "누가 무엇을 볼 수 있는지"를 Supabase의 행 단위 보안 정책으로 만들어요. 0.1.0을 만들 때 생성한 정책을 Postgres(PGlite)에서 돌려, 다른 사람이나 다른 팀의 행에 닿지 않는 것을 시나리오 15개로 확인했어요([#15](https://github.com/parksubeom/bumpist-agents/pull/15)).
 - **배포**: GitHub 저장소가 있으면 [bumpist-ship](https://github.com/parksubeom/bumpist-ship)의 워크플로가 PR마다 미리보기 주소를 만들고, 없으면 내 컴퓨터에서 Vercel CLI로 배포해요.
@@ -207,7 +210,7 @@ C2 부품 목록 형식에 맞춘 다른 디자인 시스템도 쓸 수 있어�
 
 impeccable은 Paul Bakaus의 별도 프로젝트(Apache-2.0)예요. 이 저장소에 들어 있지 않고 따로 설치해요.
 
-oh-my-design(kwakseongjae)과 awesome-design-md(VoltAgent)도 각자의 MIT 프로젝트예요. 이 저장소에는 들어 있지 않아요. 화면 설계 단계에서 고른 서비스의 DESIGN.md만 받아 와요.
+oh-my-design(kwakseongjae)과 awesome-design-md(VoltAgent)도 각자의 MIT 프로젝트예요. 이 저장소에는 들어 있지 않아요. oh-my-design은 위의 명령으로 따로 설치해요. 고른 서비스의 DESIGN.md는 화면 설계 단계에서 두 저장소에서 받아 와요.
 
 ## 라이선스
 
