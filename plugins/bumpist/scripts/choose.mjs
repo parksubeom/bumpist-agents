@@ -23,6 +23,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, parse, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { FONTS, availableFonts, fontDir, fontFaceCss, fontsFor } from "./fonts.mjs";
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -171,29 +172,39 @@ export function readComps(ws, screen) {
     const sourcePath = join(ws, "references", o.reference ?? "_", "SOURCE.json");
     if (!existsSync(sourcePath)) problems.push(`${where}.reference: ${sourcePath} not found (references.mjs get ${o.reference})`);
     else source = loadJson(sourcePath);
-    if (html !== null) {
-      const fonts = [theme?.inputs?.fontHeading, theme?.inputs?.fontBody].filter(Boolean);
-      for (const p of lintComp(html, { themeId: theme?.id, fonts })) problems.push(`${o.id}/index.html: ${p}`);
-    }
-    return { ...o, html: html ?? "", themeId: theme?.id, source, dir: odir };
+    const fonts = [theme?.inputs?.fontHeading, theme?.inputs?.fontBody].filter(Boolean);
+    if (html !== null) for (const p of lintComp(html, { themeId: theme?.id, fonts })) problems.push(`${o.id}/index.html: ${p}`);
+    return { ...o, html: html ?? "", themeId: theme?.id, source, dir: odir, fontIds: fontsFor(fonts) };
   });
   return { problems, options, round: Number.isInteger(doc.round) ? doc.round : 1, screen: doc.screen ?? screen };
 }
 
 /* ── The page ─────────────────────────────────────────────────── */
 
-const PROFILE = { consumer: { width: 375, height: 812 }, workspace: { width: 1280, height: 800 } };
+const PROFILE = { consumer: { width: 375, height: 720, scale: 1 }, workspace: { width: 1280, height: 800, scale: 0.42 } };
 
-export function galleryHtml({ screen, round = 1, profile = "consumer", options, served = false, token = "", baseFor }) {
+// The mode a comp is shown in by default: the one its reference documents.
+export const nativeMode = (o) => (o.lightFrom === "paper" ? "dark" : "light");
+
+// Adds @font-face rules to a comp, so it shows the reference's open-licence typeface.
+export function withFonts(html, css) {
+  if (!css) return html;
+  const style = `<style data-bumpist-fonts>${css}</style>`;
+  return /<head\b[^>]*>/i.test(html) ? html.replace(/<head\b[^>]*>/i, (h) => `${h}${style}`) : `${style}${html}`;
+}
+
+export function galleryHtml({ screen, round = 1, profile = "consumer", options, served = false, token = "", baseFor, fontCssFor = () => "", pageFontCss = "" }) {
   const frame = PROFILE[profile] ?? PROFILE.consumer;
   const data = options.map((o) => ({
     id: o.id,
-    light: withMode(o.html, "light", baseFor(o)),
-    dark: withMode(o.html, "dark", baseFor(o)),
+    native: nativeMode(o),
+    darkPaper: o.darkFrom === "paper",
+    lightPaper: o.lightFrom === "paper",
+    light: withFonts(withMode(o.html, "light", baseFor(o)), fontCssFor(o)),
+    dark: withFonts(withMode(o.html, "dark", baseFor(o)), fontCssFor(o)),
   }));
   // JSON inside <script>: escape "<" so a comp can't close the tag early.
   const json = JSON.stringify(data).replace(/</g, "\\u003c");
-  const scale = profile === "workspace" ? 0.3 : 1;
   const cards = options
     .map((o) => {
       const letter = o.id.toUpperCase();
@@ -201,47 +212,52 @@ export function galleryHtml({ screen, round = 1, profile = "consumer", options, 
       const big = served ? `/comps/${encodeURIComponent(screen)}/${o.id}/index.html` : pathToFileURL(join(o.dir, "index.html")).href;
       return `
     <article class="card" data-id="${esc(o.id)}" aria-labelledby="t-${esc(o.id)}">
-      <header>
-        <h2 id="t-${esc(o.id)}"><span class="letter">${esc(letter)}</span> ${esc(o.label)}</h2>
-        <p class="summary">${esc(o.summary)}</p>
-        <p class="ref">참고: ${ref?.url ? `<a href="${esc(ref.url)}" target="_blank" rel="noopener noreferrer">${esc(o.reference)}</a>` : esc(o.reference)}${ref?.archive ? ` · ${esc(ref.archive)}` : ""}</p>
-        ${o.darkFrom === "paper" ? `<p class="mode-note dark-note">어두운 화면: ${esc(o.reference)} DESIGN.md에 어두운 화면 값이 없어 Bumpist 기본 어두운 색에 주색만 맞췄어요.</p>` : ""}
-        ${o.lightFrom === "paper" ? `<p class="mode-note light-note">밝은 화면: ${esc(o.reference)} DESIGN.md에 밝은 화면 값이 없어 Bumpist 기본 밝은 색에 주색만 맞췄어요.</p>` : ""}
-      </header>
-      <div class="viewport" style="--w:${frame.width}px;--h:${frame.height}px;--s:${scale}">
+      <div class="card-head">
+        <span class="letter" aria-hidden="true">${esc(letter)}</span>
+        <div>
+          <h2 id="t-${esc(o.id)}">${esc(o.label)}</h2>
+          <p class="ref">${ref?.url ? `<a href="${esc(ref.url)}" target="_blank" rel="noopener noreferrer">${esc(o.reference)} DESIGN.md</a>` : `${esc(o.reference)} DESIGN.md`}${ref?.archive ? ` · ${esc(ref.archive)}` : ""}</p>
+        </div>
+      </div>
+      <p class="summary">${esc(o.summary)}</p>
+      ${o.darkFrom === "paper" ? `<p class="mode-note dark-note" hidden>어두운 화면: ${esc(o.reference)} DESIGN.md에 어두운 화면 값이 없어 Bumpist 기본 어두운 색에 주색만 맞췄어요.</p>` : ""}
+      ${o.lightFrom === "paper" ? `<p class="mode-note light-note" hidden>밝은 화면: ${esc(o.reference)} DESIGN.md에 밝은 화면 값이 없어 Bumpist 기본 밝은 색에 주색만 맞췄어요.</p>` : ""}
+      <div class="device" style="--w:${frame.width}px;--h:${frame.height}px;--s:${frame.scale}">
         <iframe title="시안 ${esc(letter)}: ${esc(o.label)}" sandbox="allow-same-origin" loading="lazy" data-frame="${esc(o.id)}"></iframe>
       </div>
-      <footer>
-        ${served ? `<button type="button" class="pick" data-pick="${esc(o.id)}" aria-pressed="false">이 시안으로</button>` : ""}
-        <a class="big" href="${esc(big)}" data-href="${esc(big)}" target="_blank" rel="noopener">새 탭에서 크게 보기</a>
-      </footer>
+      <div class="card-actions">
+        ${served ? `<button type="button" class="pick" data-pick="${esc(o.id)}" aria-pressed="false">이 시안 고르기</button>` : ""}
+        <a class="big" href="${esc(big)}" data-href="${esc(big)}" target="_blank" rel="noopener">크게 보기</a>
+      </div>
     </article>`;
     })
     .join("");
 
-  const panel = served
+  const dock = served
     ? `
-  <section class="panel" aria-label="고르기">
-    <p id="picked" aria-live="polite">아직 고르지 않았어요. 마음에 드는 시안의 '이 시안으로'를 눌러 주세요.</p>
-    <fieldset>
-      <legend>서비스 화면 밝기</legend>
-      <label><input type="radio" name="mode" value="light" checked> 밝게</label>
-      <label><input type="radio" name="mode" value="dark"> 어둡게</label>
-      <label><input type="radio" name="mode" value="system"> 기기 설정 따라가기</label>
+<section class="dock" aria-label="고르기">
+  <div class="dock-in">
+    <p id="picked" aria-live="polite">아직 고르지 않았어요</p>
+    <fieldset class="seg seg-sm">
+      <legend class="sr">서비스 화면 밝기</legend>
+      <label><input type="radio" name="mode" value="light" checked><span>밝게</span></label>
+      <label><input type="radio" name="mode" value="dark"><span>어둡게</span></label>
+      <label><input type="radio" name="mode" value="system"><span>기기 설정</span></label>
     </fieldset>
-    <label class="note">메모 (선택)
-      <textarea id="note" maxlength="${NOTE_MAX}" rows="2" placeholder="바꾸고 싶은 점이 있으면 적어 주세요. 예: A 배치에 B의 결과 예시를 넣어 주세요"></textarea>
+    <label class="note"><span class="sr">메모 (선택)</span>
+      <textarea id="note" maxlength="${NOTE_MAX}" rows="1" placeholder="메모 (선택) 예: A에 B의 결과 목록을 넣어 주세요"></textarea>
     </label>
     <div class="actions">
-      <button type="button" id="send" disabled>이 시안으로 보내기</button>
-      <button type="button" id="again" class="secondary">다시 만들어 주세요</button>
+      <button type="button" id="again" class="btn ghost">다시 만들어 주세요</button>
+      <button type="button" id="send" class="btn primary" disabled>이 시안으로 보내기</button>
     </div>
-    <p id="status" role="status"></p>
-  </section>`
+  </div>
+  <p id="status" role="status"></p>
+</section>`
     : `
-  <section class="panel" aria-label="고르기">
-    <p>고르기는 Claude Code 채팅에서 해 주세요. 시안 이름(${options.map((o) => o.id.toUpperCase()).join(", ")})으로 답하면 돼요.</p>
-  </section>`;
+<section class="dock" aria-label="고르기">
+  <div class="dock-in"><p>고르기는 Claude Code 채팅에서 해 주세요. 시안 이름(${options.map((o) => o.id.toUpperCase()).join(", ")})으로 답하면 돼요.</p></div>
+</section>`;
 
   return `<!doctype html>
 <html lang="ko">
@@ -249,79 +265,104 @@ export function galleryHtml({ screen, round = 1, profile = "consumer", options, 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시안 고르기 · ${esc(screen)}</title>
-<style>
+<style>${pageFontCss}
+:root { --bg: #f4f5f7; --panel: #fdfdfe; --line: #e1e4e8; --text: #1b1f24; --muted: #5b636e; --accent: #2b59d1; --accent-weak: #e9effc; color-scheme: light; }
 * { box-sizing: border-box; }
-body { margin: 0; background: #eef0f3; color: #1d2128; font: 15px/1.6 "Pretendard Variable", Pretendard, system-ui, sans-serif; word-break: keep-all; }
-.top { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 20px; background: #fbfcfd; border-bottom: 1px solid #d9dde3; }
-.top h1 { margin: 0; font-size: 17px; }
-.top p { margin: 0; color: #545c68; font-size: 13px; }
-.switch { display: inline-flex; border: 1px solid #b9bfc8; border-radius: 10px; overflow: hidden; }
-.switch button { border: 0; background: transparent; padding: 6px 14px; font: inherit; color: inherit; cursor: pointer; }
-.switch button[aria-pressed="true"] { background: #1d2128; color: #fbfcfd; }
-main { display: flex; flex-wrap: wrap; gap: 20px; padding: 20px; align-items: flex-start; justify-content: center; }
-.card { background: #fbfcfd; border: 2px solid transparent; border-radius: 16px; padding: 14px; width: min(100%, calc(var(--cw, 375px) + 32px)); }
-.card.picked { border-color: #2f5bd8; }
-.card h2 { margin: 0; font-size: 16px; display: flex; gap: 8px; align-items: center; }
-.letter { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: #1d2128; color: #fbfcfd; font-size: 14px; }
-.summary { margin: 6px 0 0; }
-.ref { margin: 2px 0 0; color: #545c68; font-size: 13px; }
-.ref a { color: #2f5bd8; }
-.mode-note { display: none; margin: 4px 0 0; color: #7a4b00; font-size: 13px; }
-body[data-view="dark"] .dark-note, body[data-view="light"] .light-note { display: block; }
-.viewport { margin-top: 10px; width: calc(var(--w) * var(--s)); height: calc(var(--h) * var(--s)); overflow: hidden; border-radius: 12px; border: 1px solid #d9dde3; background: #fff; max-width: 100%; }
-.viewport iframe { width: var(--w); height: var(--h); border: 0; transform: scale(var(--s)); transform-origin: 0 0; display: block; }
-.card footer { display: flex; gap: 12px; align-items: center; margin-top: 10px; }
-button, .big { font: inherit; }
-.pick, #send, #again { border-radius: 10px; padding: 8px 14px; border: 1px solid #1d2128; background: #1d2128; color: #fbfcfd; cursor: pointer; }
-.pick[aria-pressed="true"] { background: #2f5bd8; border-color: #2f5bd8; }
-.secondary { background: transparent !important; color: #1d2128 !important; }
-button:disabled { opacity: .45; cursor: not-allowed; }
-.big { color: #2f5bd8; font-size: 14px; }
-:focus-visible { outline: 3px solid #2f5bd8; outline-offset: 2px; }
-.panel { position: sticky; bottom: 0; background: #fbfcfd; border-top: 1px solid #d9dde3; padding: 14px 20px; display: grid; gap: 10px; }
-.panel p { margin: 0; }
-fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
-legend { font-weight: 600; margin-bottom: 4px; }
-.note { display: grid; gap: 4px; }
-textarea { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid #8f96a1; resize: vertical; }
-.actions { display: flex; gap: 10px; flex-wrap: wrap; }
-#status { color: #545c68; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--text); font: 15px/1.55 "Pretendard Variable", Pretendard, system-ui, -apple-system, "Segoe UI", sans-serif; word-break: keep-all; -webkit-font-smoothing: antialiased; padding-bottom: 96px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.top { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 28px; background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.top h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+.top p { margin: 0; color: var(--muted); font-size: 13px; }
+.intro { max-width: 1240px; margin: 20px auto 0; padding: 0 28px; color: var(--muted); font-size: 14px; }
+.seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: #e8eaee; border: 0; margin: 0; }
+.seg button, .seg label span { display: block; border: 0; background: transparent; padding: 6px 14px; border-radius: 8px; font: inherit; font-size: 14px; color: var(--muted); cursor: pointer; }
+.seg button[aria-pressed="true"], .seg input:checked + span { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(16, 24, 40, .12); }
+.seg label { position: relative; }
+.seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg input:focus-visible + span, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.grid { max-width: 1320px; margin: 16px auto 0; padding: 0 28px; display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(var(--w-card) + 2px), max-content)); justify-content: center; gap: 24px; }
+.card { width: var(--w-card); display: flex; flex-direction: column; gap: 10px; }
+.card-head { display: flex; gap: 10px; align-items: flex-start; }
+.letter { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--text); color: var(--panel); font-weight: 700; font-size: 14px; margin-top: 2px; }
+.card h2 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+.ref { margin: 0; color: var(--muted); font-size: 13px; }
+.ref a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.summary { margin: 0; font-size: 14px; color: var(--text); min-height: 2.9em; }
+.mode-note { margin: 0; font-size: 13px; color: #8a5300; background: #fff4e0; padding: 6px 10px; border-radius: 8px; }
+.device { position: relative; width: calc(var(--w) * var(--s)); height: calc(var(--h) * var(--s)); border-radius: 18px; overflow: hidden; background: var(--panel); box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgba(16, 24, 40, .08); transition: box-shadow .15s; }
+.device iframe { width: var(--w); height: var(--h); border: 0; display: block; transform: scale(var(--s)); transform-origin: 0 0; }
+.card.picked .device { box-shadow: 0 0 0 3px var(--accent), 0 8px 24px rgba(43, 89, 209, .18); }
+.card-actions { display: flex; align-items: center; gap: 12px; }
+.btn, .pick { font: inherit; font-size: 14px; font-weight: 600; height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; }
+.pick { flex: 1; background: var(--panel); color: var(--text); border-color: var(--line); }
+.pick:hover { border-color: #c5cad1; }
+.pick[aria-pressed="true"] { background: var(--accent-weak); color: var(--accent); border-color: var(--accent); }
+.big { font-size: 14px; color: var(--muted); }
+.primary { background: var(--accent); color: #fdfdfe; }
+.ghost { background: transparent; color: var(--text); border-color: var(--line); }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn:focus-visible, .pick:focus-visible, .big:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; background: color-mix(in srgb, var(--panel) 94%, transparent); backdrop-filter: blur(8px); border-top: 1px solid var(--line); }
+.dock-in { max-width: 1320px; margin: 0 auto; padding: 12px 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.dock p { margin: 0; }
+#picked { font-weight: 600; min-width: 180px; }
+.note { flex: 1 1 260px; display: flex; }
+textarea { flex: 1; font: inherit; font-size: 14px; height: 40px; min-height: 40px; max-height: 160px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); resize: vertical; }
+.actions { display: flex; gap: 8px; }
+#status { max-width: 1320px; margin: 0 auto; padding: 0 28px 10px; color: var(--muted); font-size: 13px; }
 #status:empty { display: none; }
-@media (min-width: 900px) {
-  .panel { grid-template-columns: auto minmax(240px, 1fr) auto; align-items: end; column-gap: 24px; padding: 10px 20px; }
-  .panel > #picked, .panel > #status { grid-column: 1 / -1; }
-  textarea { height: 40px; min-height: 40px; }
-}
+@media (max-width: 720px) { .top, .dock-in, .grid, .intro { padding-left: 16px; padding-right: 16px; } body { padding-bottom: 200px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
-<body data-view="light" style="--cw:${Math.round(frame.width * scale)}px">
-<div class="top">
+<body data-view="native" style="--w-card:${Math.round(frame.width * frame.scale)}px">
+<header class="top">
   <div>
-    <h1>시안 고르기 · ${esc(screen)}</h1>
-    <p>${round > 1 ? `${round}번째 시안이에요. ` : ""}시안마다 실제 서비스 한 곳의 DESIGN.md를 따랐어요. 글자는 이 서비스에 쓸 문구 그대로예요.</p>
+    <h1>시안 고르기</h1>
+    <p>${esc(screen)} · 시안 ${options.length}개${round > 1 ? ` · ${round}번째` : ""}</p>
   </div>
-  <div class="switch" role="group" aria-label="화면 밝기 보기">
-    <button type="button" data-view="light" aria-pressed="true">밝게</button>
+  <div class="seg" role="group" aria-label="미리보기 밝기">
+    <button type="button" data-view="native" aria-pressed="true">원래 밝기</button>
+    <button type="button" data-view="light" aria-pressed="false">밝게</button>
     <button type="button" data-view="dark" aria-pressed="false">어둡게</button>
   </div>
-</div>
-<main>${cards}
-</main>${panel}
+</header>
+<p class="intro">시안마다 실제 서비스 한 곳의 디자인 시스템(DESIGN.md) 값으로 그렸어요. 배치는 모두 같고 색, 글꼴, 둥글기, 글자 크기가 달라요. 문구는 이 서비스에 쓸 문구 그대로예요.</p>
+<main class="grid">${cards}
+</main>${dock}
 <script type="application/json" id="comps">${json}</script>
 <script>
 (() => {
   const comps = JSON.parse(document.getElementById("comps").textContent);
-  const frames = (view) => comps.forEach((c) => { const f = document.querySelector('[data-frame="' + c.id + '"]'); if (f) f.srcdoc = c[view]; });
-  let view = "light", picked = null, modeTouched = false;
-  frames(view);
-  document.querySelectorAll(".switch button").forEach((b) => b.addEventListener("click", () => {
+  const served = ${served ? "true" : "false"};
+  let view = "native", picked = null, modeTouched = false;
+  const shown = (c) => (view === "native" ? c.native : view);
+  const paint = () => comps.forEach((c) => {
+    const m = shown(c);
+    const f = document.querySelector('[data-frame="' + c.id + '"]');
+    if (f) f.srcdoc = c[m];
+    const card = document.querySelector('.card[data-id="' + c.id + '"]');
+    const dn = card && card.querySelector(".dark-note"), ln = card && card.querySelector(".light-note");
+    if (dn) dn.hidden = !(m === "dark" && c.darkPaper);
+    if (ln) ln.hidden = !(m === "light" && c.lightPaper);
+    const a = card && card.querySelector(".big");
+    if (a && served) a.href = a.dataset.href + "?mode=" + m;
+  });
+  const syncMode = () => {
+    if (modeTouched) return;
+    const c = comps.find((x) => x.id === picked);
+    const m = view === "native" ? (c ? c.native : "light") : view;
+    const r = document.querySelector('input[name="mode"][value="' + m + '"]');
+    if (r) r.checked = true;
+  };
+  paint();
+  document.querySelectorAll(".top .seg button").forEach((b) => b.addEventListener("click", () => {
     view = b.dataset.view;
     document.body.dataset.view = view;
-    document.querySelectorAll(".switch button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-    frames(view);
-    if (${served ? "true" : "false"}) document.querySelectorAll(".big").forEach((a) => { a.href = a.dataset.href + "?mode=" + view; });
-    if (!modeTouched) { const r = document.querySelector('input[name="mode"][value="' + view + '"]'); if (r) r.checked = true; }
+    document.querySelectorAll(".top .seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    paint();
+    syncMode();
   }));
   const send = document.getElementById("send");
   if (!send) return;
@@ -330,10 +371,11 @@ textarea { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px so
   document.querySelectorAll('input[name="mode"]').forEach((r) => r.addEventListener("change", () => { modeTouched = true; }));
   document.querySelectorAll(".pick").forEach((b) => b.addEventListener("click", () => {
     picked = b.dataset.pick;
-    document.querySelectorAll(".pick").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    document.querySelectorAll(".pick").forEach((x) => { x.setAttribute("aria-pressed", String(x === b)); x.textContent = x === b ? "고른 시안" : "이 시안 고르기"; });
     document.querySelectorAll(".card").forEach((c) => c.classList.toggle("picked", c.dataset.id === picked));
-    document.getElementById("picked").textContent = "고른 시안: " + picked.toUpperCase() + " (" + labels[picked] + ")";
+    document.getElementById("picked").textContent = "고른 시안: " + picked.toUpperCase() + " · " + labels[picked];
     send.disabled = false;
+    syncMode();
   }));
   const status = document.getElementById("status");
   const post = async (body) => {
@@ -341,7 +383,7 @@ textarea { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px so
     try {
       const r = await fetch("/choice?token=" + encodeURIComponent(token), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       if (!r.ok) throw new Error(await r.text());
-      document.querySelector(".panel").innerHTML = "<p>보냈어요. Claude Code로 돌아가 주세요. 이 창은 닫아도 돼요.</p>";
+      document.querySelector(".dock").innerHTML = '<div class="dock-in"><p>보냈어요. Claude Code로 돌아가 주세요. 이 창은 닫아도 돼요.</p></div>';
     } catch (e) {
       status.textContent = "보내지 못했어요. Claude Code 채팅에 시안 이름을 적어 주세요. (" + e.message + ")";
     }
@@ -393,6 +435,7 @@ const sameToken = (a, b) => {
 // Resolves after the person sends a choice (the parsed choice) or the time runs out (null).
 export function serve({ ws, screen, profile, comps, port = 0, timeoutMs = 30 * 60 * 1000, now = () => new Date().toISOString(), onListen }) {
   const token = randomBytes(16).toString("hex");
+  const fontUrl = (f) => `/fonts/${encodeURIComponent(f)}`;
   const compsDir = resolve(ws, "comps", screen);
   const ids = comps.options.map((o) => o.id);
   return new Promise((done, failed) => {
@@ -407,7 +450,17 @@ export function serve({ ws, screen, profile, comps, port = 0, timeoutMs = 30 * 6
 
       if (req.method === "GET" && url.pathname === "/") {
         if (!sameToken(url.searchParams.get("token"), token)) return reply(403, "text/plain; charset=utf-8", "주소가 맞지 않아요. Claude Code가 알려 준 주소로 열어 주세요.");
-        const html = galleryHtml({ screen, round: comps.round, profile, options: comps.options, served: true, token, baseFor: (o) => `/comps/${encodeURIComponent(screen)}/${o.id}/` });
+        const html = galleryHtml({
+          screen,
+          round: comps.round,
+          profile,
+          options: comps.options,
+          served: true,
+          token,
+          baseFor: (o) => `/comps/${encodeURIComponent(screen)}/${o.id}/`,
+          fontCssFor: (o) => fontFaceCss(availableFonts(ws, o.fontIds ?? []), fontUrl),
+          pageFontCss: fontFaceCss(availableFonts(ws, ["pretendard"]), fontUrl),
+        });
         return reply(200, TYPES[".html"], html);
       }
       if (req.method === "GET" && url.pathname.startsWith(`/comps/${encodeURIComponent(screen)}/`)) {
@@ -416,7 +469,12 @@ export function serve({ ws, screen, profile, comps, port = 0, timeoutMs = 30 * 6
         if (!file.startsWith(compsDir + sep) || !existsSync(file) || !TYPES[extname(file).toLowerCase()]) return reply(404, "text/plain; charset=utf-8", "not found");
         let body = readFileSync(file);
         const mode = url.searchParams.get("mode");
-        if (extname(file).toLowerCase() === ".html" && (mode === "light" || mode === "dark")) body = withMode(body.toString("utf8"), mode);
+        if (extname(file).toLowerCase() === ".html") {
+          const option = comps.options.find((o) => file.startsWith(resolve(o.dir) + sep));
+          let text = body.toString("utf8");
+          if (mode === "light" || mode === "dark") text = withMode(text, mode);
+          body = withFonts(text, option ? fontFaceCss(availableFonts(ws, option.fontIds ?? []), fontUrl) : "");
+        }
         return reply(200, TYPES[extname(file).toLowerCase()], body);
       }
       if (req.method === "POST" && url.pathname === "/choice") {
@@ -452,6 +510,13 @@ export function serve({ ws, screen, profile, comps, port = 0, timeoutMs = 30 * 6
           reply(200, "application/json; charset=utf-8", JSON.stringify({ ok: true }));
         });
         return;
+      }
+      if (req.method === "GET" && url.pathname.startsWith("/fonts/")) {
+        const name = decodeURIComponent(url.pathname.slice("/fonts/".length));
+        const known = Object.values(FONTS).some((f) => f.file === name);
+        const file = join(fontDir(ws), name);
+        if (!known || !existsSync(file)) return reply(404, "text/plain; charset=utf-8", "not found");
+        return reply(200, "font/woff2", readFileSync(file));
       }
       if (url.pathname === "/favicon.ico") return void res.writeHead(204).end();
       reply(404, "text/plain; charset=utf-8", "not found");
@@ -533,7 +598,19 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   if (!doServe) {
     const out = join(ws, "preview", `choose-${screen}.html`);
     mkdirs(join(ws, "preview"));
-    writeFileSync(out, galleryHtml({ screen, round: comps.round, profile, options: comps.options, baseFor: (o) => `${pathToFileURL(o.dir).href}/` }));
+    const fontUrl = (f) => pathToFileURL(join(fontDir(ws), f)).href;
+    writeFileSync(
+      out,
+      galleryHtml({
+        screen,
+        round: comps.round,
+        profile,
+        options: comps.options,
+        baseFor: (o) => `${pathToFileURL(o.dir).href}/`,
+        fontCssFor: (o) => fontFaceCss(availableFonts(ws, o.fontIds ?? []), fontUrl),
+        pageFontCss: fontFaceCss(availableFonts(ws, ["pretendard"]), fontUrl),
+      }),
+    );
     console.log(`✓ ${out}`);
     process.exit(0);
   }
