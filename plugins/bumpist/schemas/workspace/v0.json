@@ -257,8 +257,8 @@
               },
               "comp": {
                 "type": "string",
-                "pattern": "^\\.bumpist/comps/[a-z0-9][a-z0-9-]*/[a-z]/index\\.html$",
-                "description": "the comp the person picked for this screen, relative to the service folder; build matches its layout"
+                "pattern": "^\\.bumpist/comps/[a-z0-9][a-z0-9-]*/([a-z]|final)/index\\.html$",
+                "description": "the comp the person picked (comps/<screen>/<option>/) or the core screen oh-my-design drew from it (comps/<screen>/final/), relative to the service folder; build matches its layout"
               }
             }
           }

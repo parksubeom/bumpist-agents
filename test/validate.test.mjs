@@ -186,6 +186,13 @@ test("screens: a chosen comp must exist in the service folder, and mode is light
   };
   assert.equal(check(doc).code, 0, check(doc).out);
 
+  // The core screen oh-my-design draws lives in comps/<screen>/final/ (design skill step 9).
+  mkdirSync(join(svc, ".bumpist/comps/home/final"));
+  writeFileSync(join(svc, ".bumpist/comps/home/final/index.html"), "<!doctype html><html></html>");
+  const drawn = structuredClone(doc);
+  drawn.screens[0].comp = ".bumpist/comps/home/final/index.html";
+  assert.equal(check(drawn).code, 0, check(drawn).out);
+
   const missing = structuredClone(doc);
   missing.screens[0].comp = ".bumpist/comps/home/b/index.html";
   assert.match(check(missing).out, /comp: \.bumpist\/comps\/home\/b\/index\.html not found/);
